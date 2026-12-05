@@ -4,7 +4,13 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { getWatchHistory } from "@/lib/user";
 import { progressPercent } from "@/lib/auth/validation";
-import { removeHistoryAction } from "../actions";
+import MovieImage from "@/components/catalog/MovieImage";
+import RemoveHistoryButton from "@/components/user/RemoveHistoryButton";
+import EmptyState from "@/components/ui/EmptyState";
+import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { PlayIcon } from "@/components/ui/Icons";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export const metadata: Metadata = { title: "Lịch sử xem", robots: { index: false } };
 
@@ -37,67 +43,53 @@ async function HistoryContent() {
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-neutral-800 px-6 py-16 text-center text-neutral-400">
-        Bạn chưa xem phim nào.{" "}
-        <Link href="/movies" className="text-red-500 hover:text-red-400">
-          Khám phá phim
-        </Link>
-      </div>
+      <EmptyState title="Bạn chưa xem phim nào" action={<ButtonLink href="/movies">Khám phá phim</ButtonLink>}>
+        Phim bạn xem sẽ xuất hiện ở đây để bạn xem tiếp đúng chỗ đã dừng.
+      </EmptyState>
     );
   }
 
   return (
-    <ul className="divide-y divide-neutral-800 rounded-xl border border-neutral-800 bg-neutral-900/50">
+    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface/60 shadow-card">
       {items.map((m) => {
         const pct = progressPercent(m.positionSec, m.progressDurationSec);
         return (
-          <li key={m.id} className="flex items-center gap-4 p-3 sm:p-4">
+          <li key={m.id} className="group flex items-center gap-4 p-3 transition hover:bg-white/[0.03] sm:p-4">
             <Link
               href={`/movies/${m.slug}`}
-              className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-neutral-800 sm:w-44"
+              className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-line sm:w-48"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- remote YouTube/TMDB thumbnails; image host config is owned by another module */}
-              <img src={m.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-              <span className="absolute inset-x-0 bottom-0 h-1 bg-neutral-700/80">
-                <span className="block h-full bg-red-600" style={{ width: `${pct}%` }} />
+              <MovieImage src={m.thumbnailUrl} alt="" sizes="(min-width: 640px) 192px, 128px" className="object-cover" />
+              <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100">
+                <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-foreground">
+                  <PlayIcon width={16} height={16} />
+                </span>
+              </span>
+              <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
               </span>
             </Link>
-            <div className="min-w-0 flex-1">
-              <Link
-                href={`/movies/${m.slug}`}
-                className="line-clamp-2 font-medium text-white hover:text-red-400"
-              >
+            <div className="min-w-0 flex-1 space-y-1">
+              <Link href={`/movies/${m.slug}`} className="line-clamp-2 font-semibold text-foreground hover:text-accent-strong">
                 {m.title}
               </Link>
-              <p className="mt-0.5 truncate text-xs text-neutral-400">{m.channelTitle}</p>
-              <p className="mt-1 text-xs text-neutral-500">
+              <p className="truncate text-xs text-muted">{m.channelTitle}</p>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
                 {m.finished ? (
-                  <span className="text-green-500">Đã xem xong</span>
+                  <Badge tone="success">Đã xem xong</Badge>
                 ) : (
-                  <>
+                  <span>
                     Đã xem {pct}% · {fmtTime(m.positionSec)} / {fmtTime(m.progressDurationSec)}
-                  </>
-                )}{" "}
-                · {dateFmt.format(m.watchedAt)}
+                  </span>
+                )}
+                <span>{dateFmt.format(m.watchedAt)}</span>
               </p>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
-              <Link
-                href={`/movies/${m.slug}`}
-                className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
-              >
+            <div className="flex shrink-0 items-center gap-1">
+              <ButtonLink href={`/movies/${m.slug}`} size="sm" className="hidden sm:inline-flex">
                 {m.finished ? "Xem lại" : "Xem tiếp"}
-              </Link>
-              <form action={removeHistoryAction}>
-                <input type="hidden" name="movieId" value={m.id} />
-                <button
-                  type="submit"
-                  className="rounded-full px-3 py-1.5 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-white"
-                  aria-label={`Xóa ${m.title} khỏi lịch sử`}
-                >
-                  Xóa
-                </button>
-              </form>
+              </ButtonLink>
+              <RemoveHistoryButton movieId={m.id} title={m.title} />
             </div>
           </li>
         );
@@ -110,7 +102,7 @@ function HistorySkeleton() {
   return (
     <div className="space-y-3" aria-busy aria-label="Đang tải">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-800" />
+        <Skeleton key={i} className="h-24 rounded-2xl" />
       ))}
     </div>
   );

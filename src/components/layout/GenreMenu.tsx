@@ -3,10 +3,13 @@
 // keyboard-usable without JS; the handlers add Escape / outside-click / close-on-select.
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronDownIcon } from "@/components/ui/Icons";
+import { navLinkClass } from "./nav-shared";
 
 export default function GenreMenu({ genres }: { genres: Array<{ slug: string; name: string }> }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const active = usePathname()?.startsWith("/genres") ?? false;
 
   useEffect(() => {
     const close = () => {
@@ -31,11 +34,14 @@ export default function GenreMenu({ genres }: { genres: Array<{ slug: string; na
 
   return (
     <details ref={ref} className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium text-white/80 hover:text-white [&::-webkit-details-marker]:hidden">
+      <summary
+        aria-current={active ? "page" : undefined}
+        className={`${navLinkClass(active)} flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden`}
+      >
         Thể loại
         <ChevronDownIcon width={16} height={16} className="transition group-open:rotate-180" />
       </summary>
-      <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-white/10 bg-surface-2 p-2 shadow-2xl shadow-black/60">
+      <div className="absolute left-0 z-50 mt-2 w-72 animate-scale-in rounded-2xl border border-line bg-surface-2/95 p-2 shadow-pop backdrop-blur">
         {genres.length === 0 ? (
           <p className="px-3 py-2 text-sm text-muted">Chưa có thể loại.</p>
         ) : (
@@ -47,7 +53,7 @@ export default function GenreMenu({ genres }: { genres: Array<{ slug: string; na
                   onClick={() => {
                     if (ref.current) ref.current.open = false;
                   }}
-                  className="block rounded-md px-3 py-2 text-sm text-white/85 hover:bg-white/5 hover:text-accent"
+                  className="block rounded-lg px-3 py-2 text-sm text-foreground/85 transition hover:bg-white/5 hover:text-accent"
                 >
                   {g.name}
                 </Link>
@@ -60,7 +66,7 @@ export default function GenreMenu({ genres }: { genres: Array<{ slug: string; na
           onClick={() => {
             if (ref.current) ref.current.open = false;
           }}
-          className="mt-1 block rounded-md border-t border-white/10 px-3 pt-2.5 pb-1.5 text-xs font-semibold uppercase tracking-wide text-accent hover:underline"
+          className="mt-1 block rounded-md border-t border-line px-3 pt-2.5 pb-1.5 text-xs font-semibold uppercase tracking-wide text-accent hover:underline"
         >
           Tất cả thể loại
         </Link>

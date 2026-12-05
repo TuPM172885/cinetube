@@ -4,11 +4,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import { ROLE } from "@/lib/constants";
+import { ButtonLink } from "@/components/ui/Button";
 import UserDropdown from "./UserDropdown";
 
 export default function UserMenu() {
   return (
-    <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-full bg-neutral-800" aria-hidden />}>
+    <Suspense fallback={<div className="h-9 w-24 animate-pulse rounded-full bg-surface-2" aria-hidden />}>
       <UserMenuContent />
     </Suspense>
   );
@@ -19,16 +20,16 @@ async function UserMenuContent() {
 
   if (!user) {
     return (
-      <div className="flex items-center gap-2 text-sm">
-        <Link href="/login" className="rounded-full px-3 py-1.5 text-neutral-200 hover:text-white">
+      <div className="flex items-center gap-1 text-sm">
+        <Link
+          href="/login"
+          className="hidden whitespace-nowrap rounded-full px-3 py-1.5 font-medium text-foreground/85 transition hover:text-foreground min-[400px]:inline-block"
+        >
           Đăng nhập
         </Link>
-        <Link
-          href="/register"
-          className="rounded-full bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
-        >
+        <ButtonLink href="/register" size="sm" className="h-9 px-4 text-sm">
           Đăng ký
-        </Link>
+        </ButtonLink>
       </div>
     );
   }

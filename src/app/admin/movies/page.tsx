@@ -28,6 +28,15 @@ const STATUS_FILTERS = [
   { value: MOVIE_STATUS.REMOVED, label: "Đã gỡ" },
 ];
 
+const SORTS = {
+  new: { label: "Mới thêm", orderBy: [{ createdAt: "desc" }, { id: "asc" }] },
+  views: { label: "Xem nhiều", orderBy: [{ viewCount: "desc" }, { id: "asc" }] },
+  title: { label: "Tên A→Z", orderBy: [{ title: "asc" }, { id: "asc" }] },
+  checked: { label: "Kiểm tra lâu nhất", orderBy: [{ lastCheckedAt: "asc" }, { id: "asc" }] },
+} satisfies Record<string, { label: string; orderBy: Prisma.MovieOrderByWithRelationInput[] }>;
+type SortKey = keyof typeof SORTS;
+const isSortKey = (v: string): v is SortKey => Object.hasOwn(SORTS, v);
+
 export default function AdminMoviesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<TableSkeleton />}>
@@ -43,16 +52,18 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
   const statusParam = firstParam(sp.status);
   const status = STATUS_FILTERS.some((s) => s.value && s.value === statusParam) ? statusParam : "";
   const requestedPage = parsePage(sp.page);
+  const sortParam = firstParam(sp.sort);
+  const sort: SortKey = isSortKey(sortParam) ? sortParam : "new";
 
   const where: Prisma.MovieWhereInput = {
     ...(status ? { status } : {}),
     ...(q
       ? {
           OR: [
-            { title: { contains: q } },
-            { channelTitle: { contains: q } },
+            { title: { contains: q, mode: "insensitive" } },
+            { channelTitle: { contains: q, mode: "insensitive" } },
             { youtubeId: q },
-            { slug: { contains: q } },
+            { slug: { contains: q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -63,7 +74,7 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
   const page = Math.min(requestedPage, totalPages);
   const movies = await db.movie.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: SORTS[sort].orderBy,
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
     select: {
@@ -91,12 +102,12 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
           name="q"
           defaultValue={q}
           placeholder="Tìm theo tiêu đề, kênh, slug hoặc YouTube ID…"
-          className="flex-1 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-red-600 focus:outline-none"
+          className="h-11 flex-1 rounded-xl border border-line bg-surface px-3.5 text-sm text-foreground placeholder:text-subtle hover:border-line-strong focus-visible:border-accent"
         />
         <select
           name="status"
           defaultValue={status}
-          className="rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-red-600 focus:outline-none"
+          className="h-11 rounded-xl border border-line bg-surface px-3.5 text-sm text-foreground hover:border-line-strong focus-visible:border-accent"
           aria-label="Lọc trạng thái"
         >
           {STATUS_FILTERS.map((s) => (
@@ -105,28 +116,40 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500">
+        <select
+          name="sort"
+          defaultValue={sort}
+          className="h-11 rounded-xl border border-line bg-surface px-3.5 text-sm text-foreground hover:border-line-strong focus-visible:border-accent"
+          aria-label="Sắp xếp"
+        >
+          {(Object.keys(SORTS) as SortKey[]).map((k) => (
+            <option key={k} value={k}>
+              {SORTS[k].label}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground transition hover:bg-accent-strong">
           Tìm
         </button>
       </form>
 
-      <p className="text-sm text-neutral-400">
+      <p className="text-sm text-muted">
         {total} phim{q && <> khớp “{q}”</>}
       </p>
 
       {movies.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-neutral-800 px-6 py-12 text-center text-neutral-400">
+        <p className="rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center text-muted">
           Không tìm thấy phim nào.
         </p>
       ) : (
-        <ul className="divide-y divide-neutral-800 rounded-xl border border-neutral-800 bg-neutral-900/50">
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface/60 shadow-card">
           {movies.map((m) => {
             const hidden = m.status !== MOVIE_STATUS.ACTIVE;
             const blockReason = publishBlockReason(m, region);
             const hiddenLabel = hiddenKindLabel(m);
             return (
               <li key={m.id} className="flex items-center gap-4 p-3">
-                <div className="aspect-video w-28 shrink-0 overflow-hidden rounded bg-neutral-800">
+                <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-line">
                   {/* eslint-disable-next-line @next/next/no-img-element -- remote YouTube thumbnail; image host config is owned by another module */}
                   <img src={m.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                 </div>
@@ -138,8 +161,8 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
                         className={
                           "inline-block shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium " +
                           (m.hiddenByAdmin
-                            ? "border-neutral-600 bg-neutral-800 text-neutral-200"
-                            : "border-sky-800 bg-sky-950/50 text-sky-300")
+                            ? "border-line bg-white/5 text-foreground/80"
+                            : "border-info/30 bg-info/15 text-info")
                         }
                       >
                         {hiddenLabel}
@@ -148,34 +171,34 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
                     {blockReason && m.status !== MOVIE_STATUS.REMOVED && (
                       <span
                         title={blockReason}
-                        className="inline-block shrink-0 rounded-full border border-amber-800 bg-amber-950/50 px-2 py-0.5 text-xs font-medium text-amber-300"
+                        className="inline-block shrink-0 rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"
                       >
                         ⚠ {m.embeddable ? `Chặn tại ${region}` : "Không cho nhúng"}
                       </span>
                     )}
                     {m.status === MOVIE_STATUS.ACTIVE ? (
-                      <Link href={`/movies/${m.slug}`} className="truncate font-medium text-white hover:text-red-400">
+                      <Link href={`/movies/${m.slug}`} className="truncate font-medium text-foreground hover:text-accent">
                         {m.title}
                       </Link>
                     ) : (
-                      <span className="truncate font-medium text-white">{m.title}</span>
+                      <span className="truncate font-medium text-foreground">{m.title}</span>
                     )}
                   </div>
-                  <p className="mt-1 truncate text-xs text-neutral-400">
+                  <p className="mt-1 truncate text-xs text-muted">
                     {m.channelTitle} · {formatDuration(m.durationSec)} · {m.viewCount.toLocaleString("vi-VN")} lượt xem
                     · kiểm tra: {formatDateTime(m.lastCheckedAt)} ·{" "}
                     <a
                       href={`https://www.youtube.com/watch?v=${encodeURIComponent(m.youtubeId)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono hover:text-red-400"
+                      className="font-mono hover:text-accent"
                     >
                       {m.youtubeId}
                     </a>
                   </p>
                 </div>
                 {m.status === MOVIE_STATUS.REMOVED ? (
-                  <span className="shrink-0 text-xs text-neutral-500">Đã bị gỡ trên YouTube</span>
+                  <span className="shrink-0 text-xs text-subtle">Đã bị gỡ trên YouTube</span>
                 ) : (
                   <MovieStatusButton movieId={m.id} hidden={hidden} blockReason={blockReason} />
                 )}
@@ -187,7 +210,7 @@ async function Movies({ searchParams }: { searchParams: SearchParams }) {
 
       <Pagination
         basePath="/admin/movies"
-        params={{ q: q || undefined, status: status || undefined }}
+        params={{ q: q || undefined, status: status || undefined, sort: sort === "new" ? undefined : sort }}
         page={page}
         totalPages={totalPages}
       />

@@ -5,12 +5,13 @@ import { isYoutubeConfigured } from "@/lib/sync";
 import AdminNav from "@/components/admin/AdminNav";
 import DemoBanner from "@/components/admin/DemoBanner";
 import { AdminSkeleton } from "@/components/admin/ui";
+import { Badge } from "@/components/ui/Badge";
 
 export const metadata: Metadata = { title: { default: "Quản trị", template: "%s · Quản trị CineTube" }, robots: { index: false } };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl flex-1 bg-neutral-950 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
       <Suspense fallback={<AdminSkeleton />}>
         <AdminGate>{children}</AdminGate>
       </Suspense>
@@ -24,9 +25,11 @@ async function AdminGate({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-white">
-          Quản trị <span className="text-red-600">CineTube</span>
-        </h1>
+        <div className="space-y-1">
+          <p className="text-caption font-semibold uppercase tracking-[0.2em] text-accent">Bảng điều khiển</p>
+          <h1 className="text-title font-extrabold text-foreground">Quản trị CineTube</h1>
+        </div>
+        {isYoutubeConfigured() ? <Badge tone="success">YouTube API đã kết nối</Badge> : <Badge tone="warning">Chế độ demo</Badge>}
       </div>
       <AdminNav />
       {!isYoutubeConfigured() && <DemoBanner />}

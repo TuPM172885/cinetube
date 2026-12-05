@@ -1,45 +1,56 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { addSourceAction, type ActionResult } from "@/app/admin/actions";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { useToast } from "@/components/ui/Toast";
+import { cx } from "@/components/ui/cx";
+import { PlusIcon } from "@/components/ui/Icons";
 
 export default function AddSourceForm({ disabled }: { disabled?: boolean }) {
   const [state, action, pending] = useActionState<ActionResult, FormData>(addSourceAction, null);
+  const { toast } = useToast();
+  const lastShown = useRef<ActionResult>(null);
+
+  useEffect(() => {
+    if (!state || state === lastShown.current) return;
+    lastShown.current = state;
+    toast({ title: state.ok ? "Đã thêm nguồn" : "Không thêm được nguồn", description: state.message, tone: state.ok ? "success" : "danger" });
+  }, [state, toast]);
+
   return (
     <form action={action} className="space-y-3">
-      <label htmlFor="source-input" className="block text-sm font-medium text-neutral-300">
+      <label htmlFor="source-input" className="block text-sm font-medium text-foreground/90">
         URL kênh / playlist YouTube hoặc ID
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input
+        <Input
           id="source-input"
           name="input"
           required
           placeholder="https://www.youtube.com/@BlenderStudio hoặc …?list=PL…"
-          className="flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-red-600 focus:outline-none"
+          className="flex-1"
+          aria-describedby="source-help"
         />
-        <button
-          type="submit"
-          disabled={pending || disabled}
-          className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button type="submit" loading={pending} disabled={disabled} className="h-11 rounded-xl" icon={<PlusIcon width={16} height={16} />}>
           {pending ? "Đang xử lý…" : "Thêm nguồn"}
-        </button>
+        </Button>
       </div>
-      <label className="flex items-center gap-2 text-sm text-neutral-400">
-        <input type="checkbox" name="syncNow" defaultChecked className="accent-red-600" />
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" name="syncNow" defaultChecked className="size-4 accent-[var(--color-accent)]" />
         Đồng bộ ngay sau khi thêm
       </label>
-      <p className="text-xs text-neutral-500">
+      <p id="source-help" className="text-xs text-subtle">
         Chỉ thêm kênh/playlist chính chủ có quyền phát hành phim hợp pháp. Hỗ trợ: <code>/channel/UC…</code>,{" "}
         <code>/@handle</code>, URL có <code>?list=</code>, hoặc ID thô.
       </p>
       {state && (
         <p
           role="status"
-          className={
-            "rounded-md border px-3 py-2 text-sm " +
-            (state.ok ? "border-green-800 bg-green-950/40 text-green-300" : "border-red-900 bg-red-950/50 text-red-300")
-          }
+          className={cx(
+            "rounded-xl border px-3.5 py-2.5 text-sm",
+            state.ok ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger",
+          )}
         >
           {state.message}
         </p>

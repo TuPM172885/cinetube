@@ -20,7 +20,7 @@ async function WatchlistContent() {
   const movies = await getWatchlist(user.id);
   return (
     <section>
-      <p className="mb-4 text-sm text-neutral-400">{movies.length} phim đã lưu</p>
+      <p className="mb-4 text-sm text-muted">{movies.length} phim đã lưu</p>
       <MovieGrid
         movies={movies}
         emptyText="Bạn chưa lưu phim nào. Bấm “Thêm vào danh sách” ở trang phim để lưu lại xem sau."

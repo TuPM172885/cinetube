@@ -32,7 +32,7 @@ export default function UserDropdown({ name, email, isAdmin }: { name: string; e
   }, [open]);
 
   const initial = (name.trim()[0] ?? email[0] ?? "?").toUpperCase();
-  const itemClass = "block rounded-md px-3 py-2 text-sm text-neutral-200 hover:bg-neutral-800 hover:text-white";
+  const itemClass = "block rounded-lg px-3 py-2 text-sm text-foreground/85 transition hover:bg-white/5 hover:text-accent";
 
   return (
     <div ref={ref} className="relative">
@@ -45,24 +45,24 @@ export default function UserDropdown({ name, email, isAdmin }: { name: string; e
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu tài khoản"
-        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-neutral-200 hover:bg-neutral-800"
+        className="flex items-center gap-2 rounded-full border border-transparent py-1 pl-1 pr-3 text-sm text-foreground/90 transition hover:border-line hover:bg-white/5"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
+        <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-strong text-xs font-extrabold text-accent-foreground">
           {initial}
         </span>
         <span className="hidden max-w-32 truncate sm:inline">{name}</span>
-        <span aria-hidden className={`text-xs text-neutral-400 transition ${open ? "rotate-180" : ""}`}>
+        <span aria-hidden className={`text-xs text-muted transition ${open ? "rotate-180" : ""}`}>
           ▾
         </span>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-56 rounded-lg border border-neutral-800 bg-neutral-900 p-1 shadow-xl"
+          className="absolute right-0 z-50 mt-2 w-60 animate-scale-in rounded-2xl border border-line bg-surface-2/95 p-1.5 shadow-pop backdrop-blur"
         >
-          <div className="border-b border-neutral-800 px-3 py-2">
-            <p className="truncate text-sm font-medium text-white">{name}</p>
-            <p className="truncate text-xs text-neutral-400">{email}</p>
+          <div className="border-b border-line px-3 py-2.5">
+            <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+            <p className="truncate text-xs text-muted">{email}</p>
           </div>
           <div className="py-1">
             <Link href="/me/watchlist" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
@@ -77,7 +77,7 @@ export default function UserDropdown({ name, email, isAdmin }: { name: string; e
               </Link>
             )}
           </div>
-          <form action={logoutAction} className="border-t border-neutral-800 pt-1">
+          <form action={logoutAction} className="border-t border-line pt-1">
             <button type="submit" role="menuitem" className={`${itemClass} w-full text-left`}>
               Đăng xuất
             </button>

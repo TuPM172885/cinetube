@@ -11,7 +11,7 @@ Yêu cầu Node ≥ 22.12.
 ```bash
 npm install
 cp .env.example .env      # điền key nếu có; không có key vẫn chạy chế độ demo
-npm run db:push           # tạo database SQLite
+npm run db:push           # tạo bảng trên PostgreSQL
 npm run db:seed           # thể loại + phim demo (Blender Studio, CC-BY) + tài khoản admin
 npm run dev               # http://localhost:3000
 ```

@@ -223,7 +223,10 @@ export type FeaturedMovie = Prisma.MovieGetPayload<{ select: typeof featuredSele
 
 export type HomeSections = {
   totalMovies: number;
+  /** First hero slide (kept for callers that need one movie). */
   featured: FeaturedMovie | null;
+  /** Hero carousel slides, best first. */
+  featuredList: FeaturedMovie[];
   latest: MovieCard[];
   popular: MovieCard[];
   byGenre: Array<{ genre: { slug: string; name: string }; movies: MovieCard[] }>;
@@ -235,27 +238,16 @@ const HOME_GENRE_ROWS = 4;
 export async function getHomeSections(): Promise<HomeSections> {
   const totalMovies = await db.movie.count({ where: activeOnly });
   if (totalMovies === 0) {
-    return { totalMovies, featured: null, latest: [], popular: [], byGenre: [] };
+    return { totalMovies, featured: null, featuredList: [], latest: [], popular: [], byGenre: [] };
   }
 
-  const [featuredWithBackdrop, latest, popular, genres] = await Promise.all([
-    db.movie.findFirst({
-      where: { ...activeOnly, backdropUrl: { not: null } },
-      orderBy: [{ viewCount: "desc" }, { id: "asc" }],
-      select: featuredSelect,
-    }),
+  const [featuredList, latest, popular, genres] = await Promise.all([
+    getFeaturedMovies(HERO_SLIDES),
     db.movie.findMany({ where: activeOnly, orderBy: buildMovieOrderBy("new"), take: ROW_SIZE, select: movieCardSelect }),
     db.movie.findMany({ where: activeOnly, orderBy: buildMovieOrderBy("popular"), take: ROW_SIZE, select: movieCardSelect }),
     listGenres({ nonEmptyOnly: true }),
   ]);
-
-  const featured =
-    featuredWithBackdrop ??
-    (await db.movie.findFirst({
-      where: activeOnly,
-      orderBy: [{ viewCount: "desc" }, { id: "asc" }],
-      select: featuredSelect,
-    }));
+  const featured = featuredList[0] ?? null;
 
   const topGenres = [...genres].sort((a, b) => b.movieCount - a.movieCount).slice(0, HOME_GENRE_ROWS);
   const byGenre = await Promise.all(
@@ -270,7 +262,32 @@ export async function getHomeSections(): Promise<HomeSections> {
     })),
   );
 
-  return { totalMovies, featured, latest, popular, byGenre: byGenre.filter((r) => r.movies.length > 0) };
+  return { totalMovies, featured, featuredList, latest, popular, byGenre: byGenre.filter((r) => r.movies.length > 0) };
+}
+
+const HERO_SLIDES = 5;
+
+/** Query for hero candidates: most viewed ACTIVE movies that have a wide backdrop. */
+export function buildFeaturedQuery(n: number, withBackdrop: boolean) {
+  return {
+    where: withBackdrop ? { ...activeOnly, backdropUrl: { not: null } } : activeOnly,
+    orderBy: [{ viewCount: "desc" }, { id: "asc" }] satisfies Prisma.MovieOrderByWithRelationInput[],
+    take: Math.max(1, Math.min(10, Math.floor(n) || 1)),
+    select: featuredSelect,
+  };
+}
+
+/** Up to `n` hero movies: backdrop ones first, topped up with the most viewed others. */
+export async function getFeaturedMovies(n = HERO_SLIDES): Promise<FeaturedMovie[]> {
+  const withBackdrop = await db.movie.findMany(buildFeaturedQuery(n, true));
+  if (withBackdrop.length >= n) return withBackdrop;
+  const seen = new Set(withBackdrop.map((m) => m.id));
+  const rest = await db.movie.findMany({
+    ...buildFeaturedQuery(n, false),
+    where: { ...activeOnly, id: { notIn: [...seen] } },
+    take: n - withBackdrop.length,
+  });
+  return [...withBackdrop, ...rest];
 }
 
 const movieDetailInclude = {
@@ -342,6 +359,27 @@ export async function getRelatedMovies(
 export type GenreSummary = { id: string; slug: string; name: string; movieCount: number };
 
 /** All genres with their ACTIVE movie counts, sorted by name (Vietnamese collation). */
+/** genre slug → wide image of its most viewed ACTIVE movie (for genre tiles/banners). */
+export async function listGenreCovers(): Promise<Record<string, string>> {
+  const rows = await db.genre.findMany({
+    select: {
+      slug: true,
+      movies: {
+        where: activeOnly,
+        orderBy: [{ viewCount: "desc" }, { id: "asc" }],
+        take: 1,
+        select: { backdropUrl: true, thumbnailUrl: true },
+      },
+    },
+  });
+  const covers: Record<string, string> = {};
+  for (const g of rows) {
+    const m = g.movies[0];
+    if (m) covers[g.slug] = m.backdropUrl || m.thumbnailUrl;
+  }
+  return covers;
+}
+
 export async function listGenres(opts: { nonEmptyOnly?: boolean } = {}): Promise<GenreSummary[]> {
   const rows = await db.genre.findMany({
     select: {

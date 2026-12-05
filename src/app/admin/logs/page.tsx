@@ -44,7 +44,7 @@ async function Logs({ searchParams }: { searchParams: SearchParams }) {
 
   if (logs.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-neutral-800 px-6 py-12 text-center text-neutral-400">
+      <p className="rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center text-muted">
         Chưa có nhật ký đồng bộ nào.
       </p>
     );
@@ -52,9 +52,9 @@ async function Logs({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-neutral-800 bg-neutral-900/50">
+      <div className="overflow-x-auto rounded-2xl border border-line bg-surface/60 shadow-card">
         <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-neutral-800 text-xs uppercase text-neutral-500">
+          <thead className="border-b border-line text-xs uppercase text-subtle">
             <tr>
               <th className="px-4 py-2 font-medium">Bắt đầu</th>
               <th className="px-3 py-2 font-medium">Loại</th>
@@ -66,17 +66,17 @@ async function Logs({ searchParams }: { searchParams: SearchParams }) {
               <th className="px-4 py-2 font-medium">Lỗi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-800">
+          <tbody className="divide-y divide-line">
             {logs.map((l) => (
-              <tr key={l.id} className={l.error ? "bg-red-950/20" : ""}>
-                <td className="whitespace-nowrap px-4 py-2 text-neutral-300">{formatDateTime(l.startedAt)}</td>
-                <td className="px-3 py-2 text-neutral-300">{KIND_LABEL[l.kind] ?? l.kind}</td>
-                <td className="max-w-48 truncate px-3 py-2 text-neutral-300">{l.source?.title ?? "—"}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-neutral-400">{duration(l.startedAt, l.finishedAt)}</td>
-                <td className="px-3 py-2 text-right text-green-400">{l.added}</td>
-                <td className="px-3 py-2 text-right text-neutral-300">{l.updated}</td>
-                <td className="px-3 py-2 text-right text-amber-400">{l.hidden}</td>
-                <td className="max-w-sm px-4 py-2 text-xs text-red-400">{l.error ?? ""}</td>
+              <tr key={l.id} className={l.error ? "bg-danger/5" : ""}>
+                <td className="whitespace-nowrap px-4 py-2 text-foreground/85">{formatDateTime(l.startedAt)}</td>
+                <td className="px-3 py-2 text-foreground/85">{KIND_LABEL[l.kind] ?? l.kind}</td>
+                <td className="max-w-48 truncate px-3 py-2 text-foreground/85">{l.source?.title ?? "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-muted">{duration(l.startedAt, l.finishedAt)}</td>
+                <td className="px-3 py-2 text-right text-success">{l.added}</td>
+                <td className="px-3 py-2 text-right text-foreground/85">{l.updated}</td>
+                <td className="px-3 py-2 text-right text-warning">{l.hidden}</td>
+                <td className="max-w-sm px-4 py-2 text-xs text-danger">{l.error ?? ""}</td>
               </tr>
             ))}
           </tbody>

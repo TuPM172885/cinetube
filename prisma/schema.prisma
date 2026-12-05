@@ -1,5 +1,6 @@
-// CineTube data model. SQLite for local dev (DATABASE_URL in .env).
-// String "enums" are used instead of Prisma enums for SQLite portability;
+// CineTube data model. PostgreSQL (Neon); DATABASE_URL (pooled) and
+// DATABASE_URL_UNPOOLED (direct, for db push/migrate) come from .env.
+// "Enums" are plain strings (kept from the SQLite era);
 // allowed values live in src/lib/constants.ts.
 
 generator client {
@@ -7,8 +8,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 /// A whitelisted YouTube source (an official channel or playlist) that the sync job reads.

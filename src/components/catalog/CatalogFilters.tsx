@@ -1,10 +1,10 @@
 import Form from "next/form";
-import Link from "next/link";
 import { SORT_OPTIONS, type NormalizedListParams } from "@/lib/catalog";
+import type { CatalogView } from "@/components/catalog/catalog-view";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Select, fieldClasses } from "@/components/ui/Input";
+import { cx } from "@/components/ui/cx";
 import { SearchIcon } from "@/components/ui/Icons";
-
-const fieldClass =
-  "h-11 w-full rounded-lg border border-white/10 bg-surface px-3 text-sm text-white placeholder:text-muted/70 hover:border-white/20 focus-visible:border-accent";
 
 /**
  * GET form driving the catalog query string. Works without JavaScript. Selects do not
@@ -18,6 +18,7 @@ export default function CatalogFilters({
   years,
   showGenre = true,
   showSearch = true,
+  view = "grid",
 }: {
   action: string;
   params: NormalizedListParams;
@@ -25,6 +26,7 @@ export default function CatalogFilters({
   years: number[];
   showGenre?: boolean;
   showSearch?: boolean;
+  view?: CatalogView;
 }) {
   const hasFilters = Boolean(params.q || (showGenre && params.genre) || params.year || params.sort !== "new");
   return (
@@ -34,14 +36,15 @@ export default function CatalogFilters({
       action={action}
       role="search"
       aria-label="Lọc danh sách phim"
-      className="grid gap-3 rounded-2xl border border-white/10 bg-surface/50 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+      className="grid gap-3 rounded-2xl border border-line bg-surface/60 p-3 shadow-card backdrop-blur sm:grid-cols-2 sm:p-4 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
     >
+      {view === "list" ? <input type="hidden" name="view" value="list" /> : null}
       {showSearch ? (
         <div className="relative sm:col-span-2 lg:col-span-1">
           <label htmlFor="filter-q" className="sr-only">
             Tìm kiếm phim
           </label>
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={18} height={18} />
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" width={18} height={18} />
           <input
             id="filter-q"
             type="search"
@@ -49,7 +52,7 @@ export default function CatalogFilters({
             defaultValue={params.q}
             placeholder="Tên phim, nội dung, kênh…"
             maxLength={100}
-            className={`${fieldClass} pl-10`}
+            className={cx(fieldClasses, "pl-10")}
           />
         </div>
       ) : null}
@@ -59,14 +62,14 @@ export default function CatalogFilters({
           <label htmlFor="filter-genre" className="sr-only">
             Thể loại
           </label>
-          <select id="filter-genre" name="genre" defaultValue={params.genre} className={fieldClass}>
+          <Select id="filter-genre" name="genre" defaultValue={params.genre}>
             <option value="">Tất cả thể loại</option>
             {genres.map((g) => (
               <option key={g.slug} value={g.slug}>
                 {g.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       ) : null}
 
@@ -74,49 +77,37 @@ export default function CatalogFilters({
         <label htmlFor="filter-year" className="sr-only">
           Năm phát hành
         </label>
-        <select
-          id="filter-year"
-          name="year"
-          defaultValue={params.year ? String(params.year) : ""}
-          className={fieldClass}
-          disabled={years.length === 0}
-        >
+        <Select id="filter-year" name="year" defaultValue={params.year ? String(params.year) : ""} disabled={years.length === 0}>
           <option value="">{years.length === 0 ? "Chưa có dữ liệu năm" : "Mọi năm"}</option>
           {years.map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div>
         <label htmlFor="filter-sort" className="sr-only">
           Sắp xếp theo
         </label>
-        <select id="filter-sort" name="sort" defaultValue={params.sort} className={fieldClass}>
+        <Select id="filter-sort" name="sort" defaultValue={params.sort}>
           {SORT_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
-        <button
-          type="submit"
-          className="h-11 flex-1 rounded-lg bg-accent px-5 text-sm font-bold text-black transition hover:bg-accent-strong lg:flex-none"
-        >
+        <Button type="submit" className="h-11 flex-1 rounded-xl lg:flex-none">
           Lọc
-        </button>
+        </Button>
         {hasFilters ? (
-          <Link
-            href={action}
-            className="inline-flex h-11 items-center rounded-lg border border-white/15 px-4 text-sm font-medium text-white/80 hover:bg-white/5"
-          >
+          <ButtonLink href={view === "list" ? `${action}?view=list` : action} variant="outline" className="h-11 rounded-xl">
             Xóa lọc
-          </Link>
+          </ButtonLink>
         ) : null}
       </div>
     </Form>

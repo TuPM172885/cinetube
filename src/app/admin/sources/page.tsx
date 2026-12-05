@@ -41,11 +41,11 @@ async function Sources() {
 
       <Card title={`Danh sách nguồn (${sources.length})`}>
         {sources.length === 0 ? (
-          <p className="text-sm text-neutral-400">Chưa có nguồn nào.</p>
+          <p className="text-sm text-muted">Chưa có nguồn nào.</p>
         ) : (
           <div className="-mx-5 overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-neutral-800 text-xs uppercase text-neutral-500">
+              <thead className="border-b border-line text-xs uppercase text-subtle">
                 <tr>
                   <th className="px-5 py-2 font-medium">Nguồn</th>
                   <th className="px-3 py-2 font-medium">Loại</th>
@@ -55,7 +55,7 @@ async function Sources() {
                   <th className="px-5 py-2 text-right font-medium">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-line">
                 {sources.map((s) => {
                   const lastLog = s.syncLogs[0];
                   return (
@@ -67,26 +67,26 @@ async function Sources() {
                             <img src={s.thumbnailUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                           )}
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-white">{s.title}</p>
+                            <p className="truncate font-medium text-foreground">{s.title}</p>
                             <a
                               href={youtubeUrl(s.type, s.youtubeId)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-mono text-xs text-neutral-500 hover:text-red-400"
+                              className="font-mono text-xs text-subtle hover:text-accent"
                             >
                               {s.youtubeId}
                             </a>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 align-top text-neutral-300">
+                      <td className="px-3 py-3 align-top text-foreground/85">
                         {s.type === SOURCE_TYPE.CHANNEL ? "Kênh" : "Playlist"}
                       </td>
-                      <td className="px-3 py-3 align-top text-neutral-300">{s._count.movies}</td>
-                      <td className="px-3 py-3 align-top text-neutral-300">
+                      <td className="px-3 py-3 align-top text-foreground/85">{s._count.movies}</td>
+                      <td className="px-3 py-3 align-top text-foreground/85">
                         {formatDateTime(s.lastSyncedAt)}
                         {lastLog?.error && (
-                          <p className="mt-1 max-w-xs text-xs text-red-400" title={lastLog.error}>
+                          <p className="mt-1 max-w-xs text-xs text-danger" title={lastLog.error}>
                             Lỗi: {lastLog.error}
                           </p>
                         )}
@@ -100,8 +100,8 @@ async function Sources() {
                             className={
                               "rounded-full border px-2.5 py-0.5 text-xs font-medium " +
                               (s.enabled
-                                ? "border-green-800 bg-green-900/40 text-green-300 hover:bg-green-900/70"
-                                : "border-neutral-700 bg-neutral-800 text-neutral-300 hover:bg-neutral-700")
+                                ? "border-success/30 bg-success/15 text-success hover:bg-success/25"
+                                : "border-line bg-white/5 text-muted hover:text-foreground")
                             }
                             title={s.enabled ? "Bấm để tắt" : "Bấm để bật"}
                           >

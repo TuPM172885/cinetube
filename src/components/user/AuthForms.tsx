@@ -1,66 +1,80 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { loginAction, registerAction, type AuthFormState } from "@/lib/auth/actions";
-
-const inputClass =
-  "w-full rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-white placeholder:text-neutral-500 focus:border-red-600 focus:outline-none focus:ring-1 focus:ring-red-600";
-const labelClass = "mb-1 block text-sm font-medium text-neutral-300";
-const buttonClass =
-  "w-full rounded-md bg-red-600 px-4 py-2.5 font-semibold text-white hover:bg-red-500 disabled:cursor-wait disabled:opacity-70";
+import { Button } from "@/components/ui/Button";
+import { Field, Input, describedBy } from "@/components/ui/Input";
+import { AlertIcon } from "@/components/ui/Icons";
 
 function withNext(path: string, next: string) {
   return next && next !== "/" ? `${path}?next=${encodeURIComponent(next)}` : path;
 }
 
-function FieldError({ msg }: { msg?: string }) {
-  return msg ? <p className="mt-1 text-xs text-red-400">{msg}</p> : null;
+function FormError({ msg }: { msg?: string }) {
+  if (!msg) return null;
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
+      <AlertIcon width={16} height={16} className="mt-0.5 shrink-0" />
+      {msg}
+    </p>
+  );
 }
+
+const EyeIcon = ({ off }: { off: boolean }) => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+    {off ? <path d="M3 3l18 18" /> : null}
+  </svg>
+);
+
+/** Password field with a show/hide toggle (the toggle never submits the form). */
+function PasswordInput(props: Omit<ComponentProps<"input">, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input {...props} type={shown ? "text" : "password"} className="pr-11" />
+      <button
+        type="button"
+        onClick={() => setShown((s) => !s)}
+        aria-label={shown ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        aria-pressed={shown}
+        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-white/10 hover:text-foreground"
+      >
+        <EyeIcon off={shown} />
+      </button>
+    </div>
+  );
+}
+
+const switchLink = "font-semibold text-accent hover:text-accent-strong";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(loginAction, {});
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      {state.error && (
-        <p role="alert" className="rounded-md border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
-          {state.error}
-        </p>
-      )}
-      <div>
-        <label htmlFor="email" className={labelClass}>
-          Email
-        </label>
-        <input
+      <FormError msg={state.error} />
+      <Field id="email" label="Email">
+        <Input
           id="email"
           name="email"
           type="email"
           autoComplete="email"
           required
           defaultValue={state.values?.email}
-          className={inputClass}
           placeholder="ban@example.com"
         />
-      </div>
-      <div>
-        <label htmlFor="password" className={labelClass}>
-          Mật khẩu
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={inputClass}
-        />
-      </div>
-      <button type="submit" disabled={pending} className={buttonClass}>
+      </Field>
+      <Field id="password" label="Mật khẩu">
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
+      </Field>
+      <Button type="submit" loading={pending} size="lg" className="w-full">
         {pending ? "Đang đăng nhập…" : "Đăng nhập"}
-      </button>
-      <p className="text-center text-sm text-neutral-400">
+      </Button>
+      <p className="text-center text-sm text-muted">
         Chưa có tài khoản?{" "}
-        <Link href={withNext("/register", next)} className="font-medium text-red-500 hover:text-red-400">
+        <Link href={withNext("/register", next)} className={switchLink}>
           Đăng ký
         </Link>
       </p>
@@ -71,19 +85,13 @@ export function LoginForm({ next }: { next: string }) {
 export function RegisterForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(registerAction, {});
   const f = state.fields ?? {};
+  const passwordHint = "Ít nhất 8 ký tự.";
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      {state.error && (
-        <p role="alert" className="rounded-md border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
-          {state.error}
-        </p>
-      )}
-      <div>
-        <label htmlFor="name" className={labelClass}>
-          Tên hiển thị
-        </label>
-        <input
+      <FormError msg={state.error} />
+      <Field id="name" label="Tên hiển thị" error={f.name}>
+        <Input
           id="name"
           name="name"
           autoComplete="nickname"
@@ -91,62 +99,50 @@ export function RegisterForm({ next }: { next: string }) {
           minLength={2}
           maxLength={50}
           defaultValue={state.values?.name}
-          className={inputClass}
+          aria-invalid={f.name ? true : undefined}
+          aria-describedby={describedBy("name", { error: f.name })}
         />
-        <FieldError msg={f.name} />
-      </div>
-      <div>
-        <label htmlFor="email" className={labelClass}>
-          Email
-        </label>
-        <input
+      </Field>
+      <Field id="email" label="Email" error={f.email}>
+        <Input
           id="email"
           name="email"
           type="email"
           autoComplete="email"
           required
           defaultValue={state.values?.email}
-          className={inputClass}
           placeholder="ban@example.com"
+          aria-invalid={f.email ? true : undefined}
+          aria-describedby={describedBy("email", { error: f.email })}
         />
-        <FieldError msg={f.email} />
-      </div>
-      <div>
-        <label htmlFor="password" className={labelClass}>
-          Mật khẩu
-        </label>
-        <input
+      </Field>
+      <Field id="password" label="Mật khẩu" error={f.password} hint={passwordHint}>
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={8}
-          className={inputClass}
+          aria-invalid={f.password ? true : undefined}
+          aria-describedby={describedBy("password", { error: f.password, hint: passwordHint })}
         />
-        <FieldError msg={f.password} />
-        {!f.password && <p className="mt-1 text-xs text-neutral-500">Ít nhất 8 ký tự.</p>}
-      </div>
-      <div>
-        <label htmlFor="confirm" className={labelClass}>
-          Nhập lại mật khẩu
-        </label>
-        <input
+      </Field>
+      <Field id="confirm" label="Nhập lại mật khẩu" error={f.confirm}>
+        <PasswordInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           required
-          className={inputClass}
+          aria-invalid={f.confirm ? true : undefined}
+          aria-describedby={describedBy("confirm", { error: f.confirm })}
         />
-        <FieldError msg={f.confirm} />
-      </div>
-      <button type="submit" disabled={pending} className={buttonClass}>
+      </Field>
+      <Button type="submit" loading={pending} size="lg" className="w-full">
         {pending ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
-      </button>
-      <p className="text-center text-sm text-neutral-400">
+      </Button>
+      <p className="text-center text-sm text-muted">
         Đã có tài khoản?{" "}
-        <Link href={withNext("/login", next)} className="font-medium text-red-500 hover:text-red-400">
+        <Link href={withNext("/login", next)} className={switchLink}>
           Đăng nhập
         </Link>
       </p>

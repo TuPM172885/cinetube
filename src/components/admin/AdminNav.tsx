@@ -1,34 +1,18 @@
-"use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { TabNav, type TabItem } from "@/components/ui/Tabs";
 
-const LINKS = [
+const LINKS: TabItem[] = [
   { href: "/admin", label: "Tổng quan" },
-  { href: "/admin/sources", label: "Nguồn YouTube" },
-  { href: "/admin/movies", label: "Phim" },
-  { href: "/admin/logs", label: "Nhật ký đồng bộ" },
+  { href: "/admin/sources", label: "Nguồn YouTube", matchPrefix: true },
+  { href: "/admin/movies", label: "Phim", matchPrefix: true },
+  { href: "/admin/logs", label: "Nhật ký đồng bộ", matchPrefix: true },
 ];
 
+/** Admin section tabs (TabNav reads the pathname → Suspense under cacheComponents). */
 export default function AdminNav() {
-  const pathname = usePathname();
   return (
-    <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-neutral-800" aria-label="Quản trị">
-      {LINKS.map((l) => {
-        const active = l.href === "/admin" ? pathname === "/admin" : pathname.startsWith(l.href);
-        return (
-          <Link
-            key={l.href}
-            href={l.href}
-            aria-current={active ? "page" : undefined}
-            className={
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition " +
-              (active ? "border-red-600 text-white" : "border-transparent text-neutral-400 hover:text-white")
-            }
-          >
-            {l.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <Suspense fallback={<div className="mt-5 h-11 rounded-full border border-line" aria-hidden />}>
+      <TabNav items={LINKS} label="Quản trị" variant="pill" className="mt-5 w-fit max-w-full" />
+    </Suspense>
   );
 }

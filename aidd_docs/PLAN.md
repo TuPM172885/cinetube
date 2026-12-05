@@ -6,7 +6,7 @@ phát bằng **YouTube IFrame Player nhúng** ngay trên web. Không tải/re-ho
 ## Kiến trúc
 
 - Next.js 16 (App Router, TypeScript, Tailwind v4) — `src/app`
-- Prisma 6 + SQLite (`prisma/schema.prisma`, `DATABASE_URL=file:./dev.db`)
+- Prisma 6 + PostgreSQL trên Neon (`prisma/schema.prisma`; `DATABASE_URL` pooled + `DATABASE_URL_UNPOOLED` cho `db push`, trong `.env`)
 - Đồng bộ: YouTube Data API v3 theo **playlist** (playlistItems.list + videos.list ≈ 1–2 unit/50 video),
   KHÔNG dùng search.list (100 unit). Tìm kiếm trên web = tìm trong DB.
 - Làm giàu: TMDB (poster, thể loại, năm, điểm) + Claude (tóm tắt tiếng Việt), đều tùy chọn.
@@ -88,5 +88,7 @@ Sở hữu: `src/lib/auth/**`, `src/lib/user.ts`, `src/app/(auth)/**`, `src/app/
 | 2 | A/B/C sửa song song; master thêm `hiddenByAdmin`, `src/proxy.ts` (404 thật), env an toàn | 166 test, kiểm chứng bằng curl + trình duyệt |
 | Review 2 | Reviewer xác nhận 11/11 bản sửa, 3 low còn lại | **approve** |
 | 3 | Master sửa 3 low: proxy chỉ chặn GET/HEAD, không cập nhật `lastSyncedAt` khi scan bị cắt, cron `?full=1`; gỡ `ADMIN_EMAILS` | sạch |
+
+Phase 2 — nâng cấp giao diện: xem [PLAN-phase2-ui.md](PLAN-phase2-ui.md).
 
 Việc tiếp theo (cần người dùng): YouTube/TMDB/Anthropic API key thật, danh sách kênh chính chủ, chọn nơi deploy + PostgreSQL.

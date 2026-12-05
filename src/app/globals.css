@@ -1,15 +1,75 @@
 @import "tailwindcss";
 
-/* CineTube — dark "cinema" theme. */
+/*
+ * CineTube — dark "cinema" theme: the single source of design tokens.
+ * Use these (bg-surface, text-muted, border-line, text-success…) instead of raw Tailwind
+ * palettes (neutral-*, red-*…). Shared components live in src/components/ui/.
+ */
 @theme {
+  /* Surfaces, from page background up to raised controls. */
   --color-background: #0a0a0f;
   --color-surface: #14141c;
   --color-surface-2: #1d1d28;
-  --color-accent: #f5b301; /* marquee gold */
-  --color-accent-strong: #ffc933;
+  --color-surface-3: #272735;
+  --color-foreground: #ececf1;
   --color-muted: #a1a1b3;
+  --color-subtle: #6e6e82;
+  /* Hairlines and outlines. */
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+
+  /* Brand: marquee gold. Text on accent uses accent-foreground. */
+  --color-accent: #f5b301;
+  --color-accent-strong: #ffc933;
+  --color-accent-foreground: #0a0a0f;
+
+  /* Semantic states: text-success, soft background bg-success/15, border-success/30. */
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
   --color-danger: #f87171;
+  --color-danger-strong: #ef4444;
+  --color-info: #60a5fa;
+
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale on top of Tailwind's: fluid display/title for heroes and page headings. */
+  --text-display: clamp(2rem, 1.25rem + 3.2vw, 3.75rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.015em;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1rem;
+
+  /* Elevation. */
+  --shadow-card: 0 10px 30px -12px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 18px 50px -12px rgb(0 0 0 / 0.85);
+  --shadow-glow: 0 10px 30px -10px rgb(245 179 1 / 0.45);
+
+  /* Motion. */
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 240ms var(--ease-cinema) both;
+  --animate-slide-up: slide-up 320ms var(--ease-cinema) both;
+  --animate-scale-in: scale-in 200ms var(--ease-cinema) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
 }
 
 :root {
@@ -24,8 +84,31 @@ body {
   background:
     radial-gradient(1200px 500px at 50% -200px, rgb(245 179 1 / 0.07), transparent 70%),
     var(--color-background);
-  color: #ececf1;
+  color: var(--color-foreground);
   font-family: var(--font-sans);
+}
+
+/* Site header: solid by default; transparent over a page hero until the user scrolls. */
+.site-header {
+  background-color: rgb(10 10 15 / 0.82);
+  border-bottom: 1px solid var(--color-line);
+  backdrop-filter: blur(14px);
+}
+body:has([data-hero]) .site-header:not([data-scrolled]) {
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, rgb(10 10 15 / 0.75), transparent);
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+}
+
+/* Watch page theater mode: the header sits outside the page's stacking context, so fade it here. */
+body:has([data-theater]) .site-header {
+  opacity: 0.12;
+  transition: opacity 300ms;
+}
+body:has([data-theater]) .site-header:hover,
+body:has([data-theater]) .site-header:focus-within {
+  opacity: 1;
 }
 
 /* Clear, consistent keyboard focus everywhere. */

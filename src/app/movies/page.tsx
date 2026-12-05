@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import { buildCatalogHref, listGenres, listMovies, listYears, normalizeListParams, SORT_OPTIONS } from "@/lib/catalog";
 import CatalogFilters from "@/components/catalog/CatalogFilters";
 import MovieGrid from "@/components/catalog/MovieGrid";
+import MovieList from "@/components/catalog/MovieList";
 import Pagination from "@/components/catalog/Pagination";
+import ViewToggle from "@/components/catalog/ViewToggle";
+import { parseView, withView } from "@/components/catalog/catalog-view";
+import { ChipLink } from "@/components/ui/Badge";
 import { CardGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 
 export async function generateMetadata({ searchParams }: PageProps<"/movies">): Promise<Metadata> {
@@ -27,42 +31,66 @@ export default function MoviesPage({ searchParams }: PageProps<"/movies">) {
 }
 
 async function Catalog({ searchParams }: { searchParams: PageProps<"/movies">["searchParams"] }) {
-  const params = normalizeListParams(await searchParams);
+  const raw = await searchParams;
+  const params = normalizeListParams(raw);
+  const view = parseView(raw.view);
   const [result, genres, years] = await Promise.all([listMovies(params), listGenres({ nonEmptyOnly: true }), listYears()]);
 
   const genreName = params.genre ? genres.find((g) => g.slug === params.genre)?.name : undefined;
   const sortLabel = SORT_OPTIONS.find((o) => o.value === params.sort)?.label;
   const heading = params.q ? `Kết quả cho “${params.q}”` : genreName ? `Phim ${genreName}` : "Kho phim";
+  const href = (overrides: Parameters<typeof buildCatalogHref>[2], v = view) =>
+    withView(buildCatalogHref("/movies", params, overrides), v);
+  const emptyText =
+    params.page > result.pageCount
+      ? "Trang này không có phim. Hãy quay lại trang trước."
+      : params.q
+        ? `Không tìm thấy phim nào khớp với “${params.q}”. Thử từ khóa khác hoặc bỏ bớt bộ lọc.`
+        : "Không có phim nào khớp với bộ lọc hiện tại.";
 
   return (
     <>
-      <header className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{heading}</h1>
-        <p className="text-sm text-muted" aria-live="polite">
-          {result.total > 0
-            ? `${result.total.toLocaleString("vi-VN")} phim · ${sortLabel}${result.pageCount > 1 ? ` · Trang ${result.page}/${result.pageCount}` : ""}`
-            : "Không có kết quả phù hợp"}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-title font-extrabold text-foreground">{heading}</h1>
+          <p className="text-sm text-muted" aria-live="polite">
+            {result.total > 0
+              ? `${result.total.toLocaleString("vi-VN")} phim · ${sortLabel}${result.pageCount > 1 ? ` · Trang ${result.page}/${result.pageCount}` : ""}`
+              : "Không có kết quả phù hợp"}
+          </p>
+        </div>
+        <ViewToggle view={view} gridHref={href({}, "grid")} listHref={href({}, "list")} />
       </header>
 
-      <CatalogFilters action="/movies" params={params} genres={genres} years={years} />
+      {genres.length > 0 ? (
+        <nav aria-label="Lọc nhanh theo thể loại" className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <ul className="flex gap-2 pb-1">
+            <li>
+              <ChipLink href={href({ genre: "", page: 1 })} active={!params.genre}>
+                Tất cả
+              </ChipLink>
+            </li>
+            {genres.map((g) => (
+              <li key={g.slug}>
+                <ChipLink href={href({ genre: g.slug, page: 1 })} active={params.genre === g.slug}>
+                  {g.name}
+                  <span className="opacity-60">{g.movieCount}</span>
+                </ChipLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
 
-      <MovieGrid
-        movies={result.movies}
-        emptyText={
-          params.page > result.pageCount
-            ? "Trang này không có phim. Hãy quay lại trang trước."
-            : params.q
-              ? `Không tìm thấy phim nào khớp với “${params.q}”. Thử từ khóa khác hoặc bỏ bớt bộ lọc.`
-              : "Không có phim nào khớp với bộ lọc hiện tại."
-        }
-      />
+      <CatalogFilters action="/movies" params={params} genres={genres} years={years} view={view} />
 
-      <Pagination
-        page={result.page}
-        pageCount={result.pageCount}
-        hrefFor={(page) => buildCatalogHref("/movies", params, { page })}
-      />
+      {view === "list" ? (
+        <MovieList movies={result.movies} emptyText={emptyText} />
+      ) : (
+        <MovieGrid movies={result.movies} emptyText={emptyText} />
+      )}
+
+      <Pagination page={result.page} pageCount={result.pageCount} hrefFor={(page) => href({ page })} />
     </>
   );
 }
@@ -72,6 +100,7 @@ function CatalogSkeleton() {
     <div role="status" aria-live="polite" className="space-y-6">
       <span className="sr-only">Đang tải danh sách phim…</span>
       <Skeleton className="h-9 w-56" />
+      <Skeleton className="h-8 w-full max-w-xl rounded-full" />
       <Skeleton className="h-20 w-full rounded-2xl" />
       <CardGridSkeleton />
     </div>
