@@ -137,6 +137,15 @@ model SeriesFollow {
   @@index([seriesId])
 }
 
+/// Failed logins per key (normalized email) in the current window. Shared by every server instance.
+model LoginAttempt {
+  key     String   @id
+  count   Int
+  firstAt DateTime
+
+  @@index([firstAt])
+}
+
 /// GĐ3: a browser's Web Push subscription (one user can have several devices).
 model PushEndpoint {
   id         String   @id @default(cuid())

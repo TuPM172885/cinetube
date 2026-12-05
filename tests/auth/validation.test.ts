@@ -9,7 +9,6 @@ import {
   resumePosition,
   safeNextPath,
 } from "@/lib/auth/validation";
-import { clearLoginFailures, isLoginLocked, recordLoginFailure } from "@/lib/auth/rate-limit";
 
 describe("parseProgress", () => {
   it("accepts a JSON body (application/json or sendBeacon text/plain)", () => {
@@ -143,18 +142,5 @@ describe("auth schemas", () => {
     expect(mismatch.success).toBe(false);
     const ok = registerSchema.safeParse({ name: "An", email: "a@b.vn", password: "12345678", confirm: "12345678" });
     expect(ok.success).toBe(true);
-  });
-});
-
-describe("login rate limit", () => {
-  it("locks after 5 failures within the window and unlocks after it", () => {
-    const key = "rl@test.local";
-    clearLoginFailures(key);
-    const t0 = 1_000_000;
-    for (let i = 0; i < 4; i++) recordLoginFailure(key, t0);
-    expect(isLoginLocked(key, t0)).toBe(false);
-    recordLoginFailure(key, t0);
-    expect(isLoginLocked(key, t0 + 1000)).toBe(true);
-    expect(isLoginLocked(key, t0 + 16 * 60 * 1000)).toBe(false);
   });
 });

@@ -250,7 +250,8 @@ Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5
 ### 6.6 Tài khoản & cá nhân hóa
 
 - **Đăng ký / đăng nhập**: Server Actions + zod. Mật khẩu hash scrypt (`node:crypto`), so sánh bằng `timingSafeEqual`.
-  Đăng nhập sai 5 lần trong 15 phút thì bị khóa tạm (bộ nhớ trong tiến trình).
+  Đăng nhập sai 5 lần trong 15 phút (theo email) thì bị khóa tạm. Bộ đếm lưu ở bảng `LoginAttempt` trong Postgres,
+  tăng bằng một câu `INSERT … ON CONFLICT` nên mọi instance trên Vercel dùng chung và không đếm sót khi đồng thời.
 - **Session**: token ngẫu nhiên 32 byte lưu trong bảng `Session` và cookie `ct_session`
   (httpOnly, sameSite=lax, secure khi chạy production). `getCurrentUser()` dùng React `cache()` nên mỗi request chỉ truy vấn một lần.
 - **Phân quyền**: `requireUser()` chuyển về `/login?next=…`; `requireAdmin()` dùng cho mọi trang và action admin.
@@ -356,8 +357,10 @@ file của mình; master tích hợp; reviewer duyệt rồi sửa theo vòng. T
 
 ## 10. Giới hạn hiện tại & hướng phát triển
 
-- Database đã ở PostgreSQL (Neon). Rate limit đăng nhập vẫn lưu trong bộ nhớ nên chỉ đúng khi chạy một node:
-  khi chạy nhiều instance cần rate limit dùng chung (vd. Redis).
+- Database đã ở PostgreSQL (Neon); rate limit đăng nhập dùng chung qua bảng `LoginAttempt`. Rate limit hiện chỉ
+  theo email, chưa theo IP.
+- `package.json` có `overrides` cho `effect` và `deepmerge-ts` (phụ thuộc của Prisma CLI 6) để vá cảnh báo `npm audit`;
+  bỏ đi khi nâng lên Prisma 7.
 - Cần API key thật (YouTube/TMDB/Anthropic) và danh sách kênh chính chủ để có dữ liệu thật.
 - Cần lên lịch cron: `/api/cron/sync` hằng ngày, `?full=1` hằng tuần, `/api/cron/health` định kỳ.
 - Quota YouTube mặc định là 10 000 unit/ngày. Thiết kế hiện tại tốn khoảng 1–2 unit cho mỗi 50 video.
