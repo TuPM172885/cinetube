@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icons";
+import { cx } from "@/components/ui/cx";
 
 /** Page numbers to show: first, last, current ±1, with "…" gaps. */
 export function pageWindow(page: number, pageCount: number): Array<number | "gap"> {
@@ -15,7 +16,8 @@ export function pageWindow(page: number, pageCount: number): Array<number | "gap
 }
 
 const itemClass =
-  "inline-flex h-10 min-w-10 items-center justify-center rounded-lg px-3 text-sm font-medium transition";
+  "inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-medium transition duration-200 ease-cinema";
+const idle = "border border-line bg-surface/70 text-foreground/85 hover:border-accent/60 hover:text-accent";
 
 export default function Pagination({
   page,
@@ -28,11 +30,11 @@ export default function Pagination({
 }) {
   if (pageCount <= 1) return null;
   return (
-    <nav aria-label="Phân trang" className="flex justify-center">
+    <nav aria-label="Phân trang" className="flex justify-center pt-2">
       <ul className="flex flex-wrap items-center gap-1.5">
         <li>
           {page > 1 ? (
-            <Link href={hrefFor(page - 1)} className={`${itemClass} bg-surface hover:bg-surface-2`} rel="prev">
+            <Link href={hrefFor(page - 1)} className={cx(itemClass, idle)} rel="prev">
               <ChevronLeftIcon width={16} height={16} />
               <span className="sr-only sm:not-sr-only sm:ml-1">Trước</span>
             </Link>
@@ -46,12 +48,12 @@ export default function Pagination({
           ) : (
             <li key={p}>
               {p === page ? (
-                <span aria-current="page" className={`${itemClass} bg-accent text-black`}>
+                <span aria-current="page" className={cx(itemClass, "bg-accent text-accent-foreground shadow-glow")}>
                   <span className="sr-only">Trang </span>
                   {p}
                 </span>
               ) : (
-                <Link href={hrefFor(p)} className={`${itemClass} bg-surface hover:bg-surface-2`}>
+                <Link href={hrefFor(p)} className={cx(itemClass, idle)}>
                   <span className="sr-only">Trang </span>
                   {p}
                 </Link>
@@ -61,7 +63,7 @@ export default function Pagination({
         )}
         <li>
           {page < pageCount ? (
-            <Link href={hrefFor(page + 1)} className={`${itemClass} bg-surface hover:bg-surface-2`} rel="next">
+            <Link href={hrefFor(page + 1)} className={cx(itemClass, idle)} rel="next">
               <span className="sr-only sm:not-sr-only sm:mr-1">Sau</span>
               <ChevronRightIcon width={16} height={16} />
             </Link>

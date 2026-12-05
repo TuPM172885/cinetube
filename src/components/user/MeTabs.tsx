@@ -1,32 +1,16 @@
-"use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { TabNav, type TabItem } from "@/components/ui/Tabs";
 
-const TABS = [
+const TABS: TabItem[] = [
   { href: "/me/watchlist", label: "Danh sách của tôi" },
   { href: "/me/history", label: "Lịch sử xem" },
 ];
 
+/** Account tabs. TabNav reads the pathname, so it sits behind Suspense (cacheComponents). */
 export default function MeTabs() {
-  const pathname = usePathname();
   return (
-    <nav className="mt-4 flex gap-1 border-b border-neutral-800" aria-label="Tài khoản">
-      {TABS.map((t) => {
-        const active = pathname === t.href;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={
-              "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition " +
-              (active ? "border-red-600 text-white" : "border-transparent text-neutral-400 hover:text-white")
-            }
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <Suspense fallback={<div className="mt-6 h-11 border-b border-line" aria-hidden />}>
+      <TabNav items={TABS} label="Tài khoản" className="mt-6" />
+    </Suspense>
   );
 }

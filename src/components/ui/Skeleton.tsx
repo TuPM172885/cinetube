@@ -1,15 +1,15 @@
 // Loading placeholders. Purely visual; the wrapping region announces the busy state.
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-white/[0.06] ${className}`} />;
+  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-surface-2 ${className}`} />;
 }
 
 export function CardGridSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+    <div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="space-y-2">
-          <Skeleton className="aspect-[2/3] w-full" />
+          <Skeleton className="aspect-video w-full rounded-xl" />
           <Skeleton className="h-4 w-4/5" />
           <Skeleton className="h-3 w-1/2" />
         </div>
@@ -24,7 +24,7 @@ export function RowSkeleton() {
       <Skeleton className="h-6 w-48" />
       <div className="flex gap-4 overflow-hidden">
         {Array.from({ length: 7 }, (_, i) => (
-          <Skeleton key={i} className="aspect-[2/3] w-36 shrink-0 sm:w-44" />
+          <Skeleton key={i} className="aspect-video w-64 shrink-0 rounded-xl sm:w-72" />
         ))}
       </div>
     </div>

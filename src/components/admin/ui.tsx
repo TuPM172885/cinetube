@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MOVIE_STATUS } from "@/lib/constants";
+import { Badge, type Tone } from "@/components/ui/Badge";
+import { Card as UiCard } from "@/components/ui/Card";
 
 const dateTimeFmt = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",
@@ -21,35 +23,36 @@ export function formatDuration(totalSec: number): string {
 export function AdminSkeleton() {
   return (
     <div className="space-y-4" aria-busy aria-label="Đang tải">
-      <div className="h-8 w-64 animate-pulse rounded bg-neutral-800" />
-      <div className="h-10 animate-pulse rounded bg-neutral-900" />
-      <div className="h-64 animate-pulse rounded-lg bg-neutral-900" />
+      <div className="h-8 w-64 animate-pulse rounded-lg bg-surface-2" />
+      <div className="h-10 w-96 max-w-full animate-pulse rounded-full bg-surface-2" />
+      <div className="h-64 animate-pulse rounded-2xl bg-surface-2" />
     </div>
   );
 }
 
 export function TableSkeleton() {
-  return <div className="h-96 animate-pulse rounded-lg bg-neutral-900" aria-busy aria-label="Đang tải" />;
+  return <div className="h-96 animate-pulse rounded-2xl bg-surface-2" aria-busy aria-label="Đang tải" />;
 }
 
+/** Admin panel: the shared Card with an optional small caps title. */
 export function Card({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 ${className}`}>
-      {title && <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-400">{title}</h2>}
+    <UiCard className={className}>
+      {title && <h2 className="mb-3 text-caption font-semibold uppercase tracking-[0.2em] text-subtle">{title}</h2>}
       {children}
-    </section>
+    </UiCard>
   );
 }
 
-const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
-  [MOVIE_STATUS.ACTIVE]: { label: "Hiển thị", cls: "bg-green-900/50 text-green-300 border-green-800" },
-  [MOVIE_STATUS.HIDDEN]: { label: "Đã ẩn", cls: "bg-neutral-800 text-neutral-300 border-neutral-700" },
-  [MOVIE_STATUS.REMOVED]: { label: "Đã gỡ", cls: "bg-red-950/60 text-red-300 border-red-900" },
+const STATUS_LABEL: Record<string, { label: string; tone: Tone }> = {
+  [MOVIE_STATUS.ACTIVE]: { label: "Hiển thị", tone: "success" },
+  [MOVIE_STATUS.HIDDEN]: { label: "Đã ẩn", tone: "neutral" },
+  [MOVIE_STATUS.REMOVED]: { label: "Đã gỡ", tone: "danger" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_LABEL[status] ?? { label: status, cls: "bg-neutral-800 text-neutral-300 border-neutral-700" };
-  return <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
+  const s = STATUS_LABEL[status] ?? { label: status, tone: "neutral" as const };
+  return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
 /** Prev/next pagination that preserves the other query params. */
@@ -72,25 +75,25 @@ export function Pagination({
     const qs = sp.toString();
     return qs ? `${basePath}?${qs}` : basePath;
   };
-  const btn = "rounded-md border border-neutral-700 px-3 py-1.5 text-sm";
+  const btn = "rounded-full border border-line px-4 py-1.5 text-sm transition";
   return (
     <nav className="mt-6 flex items-center justify-center gap-3" aria-label="Phân trang">
       {page > 1 ? (
-        <Link href={href(page - 1)} className={`${btn} text-neutral-200 hover:bg-neutral-800`}>
+        <Link href={href(page - 1)} className={`${btn} text-foreground/85 hover:border-accent/60 hover:text-accent`}>
           ← Trước
         </Link>
       ) : (
-        <span className={`${btn} cursor-not-allowed text-neutral-600`}>← Trước</span>
+        <span className={`${btn} cursor-not-allowed text-subtle opacity-60`}>← Trước</span>
       )}
-      <span className="text-sm text-neutral-400">
+      <span className="text-sm text-muted">
         Trang {page} / {totalPages}
       </span>
       {page < totalPages ? (
-        <Link href={href(page + 1)} className={`${btn} text-neutral-200 hover:bg-neutral-800`}>
+        <Link href={href(page + 1)} className={`${btn} text-foreground/85 hover:border-accent/60 hover:text-accent`}>
           Sau →
         </Link>
       ) : (
-        <span className={`${btn} cursor-not-allowed text-neutral-600`}>Sau →</span>
+        <span className={`${btn} cursor-not-allowed text-subtle opacity-60`}>Sau →</span>
       )}
     </nav>
   );

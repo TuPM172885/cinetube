@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,10 +14,15 @@ import {
   formatYear,
   truncate,
 } from "@/lib/format";
+import type { MovieCard } from "@/lib/types";
 import YouTubePlayer from "@/components/player/YouTubePlayer";
+import { ShareButton, TheaterButton, TheaterFrame, WatchProvider } from "@/components/player/WatchStage";
 import WatchlistButton from "@/components/user/WatchlistButton";
 import MovieGrid from "@/components/catalog/MovieGrid";
-import { ExternalLinkIcon, StarIcon } from "@/components/ui/Icons";
+import MovieImage from "@/components/catalog/MovieImage";
+import { ChipLink } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { ExternalLinkIcon, PlayIcon, StarIcon } from "@/components/ui/Icons";
 import { CardGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 
 export async function generateMetadata({ params }: PageProps<"/movies/[slug]">): Promise<Metadata> {
@@ -51,6 +56,7 @@ export default function WatchPage({ params }: PageProps<"/movies/[slug]">) {
   );
 }
 
+
 async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"] }) {
   const { slug } = await params;
   const movie = await getMovieBySlug(slug);
@@ -69,89 +75,175 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
   const synopsis = movie.aiSummary || movie.overview;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-10 px-4 py-6 sm:px-6 lg:px-8">
-      <article aria-labelledby="movie-title" className="space-y-6">
-        <section aria-label="Trình phát video" className="mx-auto max-w-6xl">
-          <YouTubePlayer
-            key={movie.id}
-            youtubeId={movie.youtubeId}
-            movieId={movie.id}
-            startAt={startAt}
-            loggedIn={Boolean(user)}
+    <WatchProvider>
+      <div className="relative isolate">
+        {/* Soft, blurred copy of the movie art behind the player area. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] overflow-hidden">
+          <MovieImage
+            src={movie.backdropUrl || movie.thumbnailUrl}
+            alt=""
+            sizes="100vw"
+            className="scale-110 object-cover opacity-35 blur-3xl"
           />
-          {startAt > 0 ? (
-            <p className="mt-2 text-xs text-muted">Tiếp tục xem từ {formatTimestamp(startAt)}.</p>
-          ) : null}
-        </section>
-
-        <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="space-y-3">
-            <h1 id="movie-title" className="text-2xl font-extrabold leading-tight text-white sm:text-3xl">
-              {movie.title}
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
-              {rating ? (
-                <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                  <StarIcon width={14} height={14} />
-                  {rating}
-                  <span className="sr-only">điểm trên 10</span>
-                </span>
-              ) : null}
-              {meta.map((m) => (
-                <span key={m}>{m}</span>
-              ))}
-            </div>
-            {movie.genres.length > 0 ? (
-              <ul className="flex flex-wrap gap-2" aria-label="Thể loại">
-                {movie.genres.map((g) => (
-                  <li key={g.id}>
-                    <Link
-                      href={`/genres/${g.slug}`}
-                      className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/85 hover:border-accent hover:text-accent"
-                    >
-                      {g.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <p className="text-sm text-muted">
-              Nguồn:{" "}
-              <a
-                href={youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-white underline decoration-white/30 underline-offset-2 hover:text-accent hover:decoration-accent"
-              >
-                {movie.channelTitle} trên YouTube
-                <ExternalLinkIcon width={14} height={14} />
-                <span className="sr-only">(mở thẻ mới)</span>
-              </a>
-              {movie.publishedAt ? <> · Đăng ngày {formatDate(movie.publishedAt)}</> : null}
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <WatchlistButton movieId={movie.id} initialInList={inList} loggedIn={Boolean(user)} />
-          </div>
+          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
         </div>
 
-        <MovieDescription movie={movie} synopsis={synopsis} />
-        <script
-          type="application/ld+json"
-          // JSON.stringify does not escape "<": replace it so a title like "</script>" cannot break out.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(movieJsonLd(movie)).replace(/</g, "\\u003c") }}
-        />
-      </article>
+        <div className="mx-auto w-full max-w-7xl space-y-10 px-4 py-6 sm:px-6 lg:px-8">
+          <article aria-labelledby="movie-title" className="space-y-6">
+            <TheaterFrame>
+              <YouTubePlayer
+                key={movie.id}
+                youtubeId={movie.youtubeId}
+                movieId={movie.id}
+                startAt={startAt}
+                loggedIn={Boolean(user)}
+              />
+              {startAt > 0 ? (
+                <p className="mt-2 text-xs text-muted">Tiếp tục xem từ {formatTimestamp(startAt)}.</p>
+              ) : null}
+            </TheaterFrame>
 
-      <section aria-labelledby="related-title" className="space-y-4">
-        <h2 id="related-title" className="text-xl font-bold text-white">
-          Có thể bạn cũng thích
-        </h2>
-        <Suspense fallback={<CardGridSkeleton count={6} />}>
-          <RelatedMovies movie={movie} />
-        </Suspense>
-      </section>
-    </div>
+            <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <div className="min-w-0 space-y-5">
+                <div className="space-y-3">
+                  <h1 id="movie-title" className="scroll-mt-24 text-title font-extrabold text-foreground">
+                    {movie.title}
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground/70">
+                    {rating ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                        <StarIcon width={14} height={14} />
+                        {rating}
+                        <span className="sr-only">điểm trên 10</span>
+                      </span>
+                    ) : null}
+                    {meta.map((m) => (
+                      <span key={m}>{m}</span>
+                    ))}
+                  </div>
+                  {movie.genres.length > 0 ? (
+                    <ul className="flex flex-wrap gap-2" aria-label="Thể loại">
+                      {movie.genres.map((g) => (
+                        <li key={g.id}>
+                          <ChipLink href={`/genres/${g.slug}`}>{g.name}</ChipLink>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap gap-2.5">
+                  <WatchlistButton movieId={movie.id} initialInList={inList} loggedIn={Boolean(user)} />
+                  <ShareButton title={movie.title} />
+                  <TheaterButton />
+                </div>
+
+                <p className="text-sm text-muted">
+                  Nguồn:{" "}
+                  <a
+                    href={youtubeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-foreground underline decoration-white/30 underline-offset-2 hover:text-accent hover:decoration-accent"
+                  >
+                    {movie.channelTitle} trên YouTube
+                    <ExternalLinkIcon width={14} height={14} />
+                    <span className="sr-only">(mở thẻ mới)</span>
+                  </a>
+                  {movie.publishedAt ? <> · Đăng ngày {formatDate(movie.publishedAt)}</> : null}
+                </p>
+
+                <MovieDescription movie={movie} synopsis={synopsis} />
+              </div>
+
+              <aside aria-label="Phim tiếp theo" className="space-y-4">
+                <Suspense fallback={<Skeleton className="aspect-video w-full rounded-xl" />}>
+                  <UpNext movie={movie} />
+                </Suspense>
+              </aside>
+            </div>
+
+            <script
+              type="application/ld+json"
+              // JSON.stringify does not escape "<": replace it so a title like "</script>" cannot break out.
+              dangerouslySetInnerHTML={{ __html: JSON.stringify(movieJsonLd(movie)).replace(/</g, "\\u003c") }}
+            />
+          </article>
+
+          <section aria-labelledby="related-title" className="space-y-4">
+            <h2 id="related-title" className="text-xl font-bold text-foreground">
+              Có thể bạn cũng thích
+            </h2>
+            <Suspense fallback={<CardGridSkeleton count={4} />}>
+              <RelatedMovies movie={movie} />
+            </Suspense>
+          </section>
+        </div>
+      </div>
+    </WatchProvider>
+  );
+}
+
+const SIDEBAR_COUNT = 5;
+
+/** One related-movies query per request, shared by the sidebar and the grid (same movie object). */
+const relatedFor = cache((movie: MovieDetail) => getRelatedMovies(movie, 12));
+
+/** "Up next": the best related movie as a big card, then a short compact list. */
+async function UpNext({ movie }: { movie: MovieDetail }) {
+  const related = await relatedFor(movie);
+  const [next, ...rest] = related;
+  if (!next) return null;
+  return (
+    <>
+      <div className="space-y-2.5">
+        <h2 className="text-caption font-semibold uppercase tracking-[0.2em] text-accent">Phim tiếp theo</h2>
+        <Link href={`/movies/${next.slug}`} className="group block rounded-xl">
+          <div className="relative aspect-video overflow-hidden rounded-xl bg-surface-2 shadow-card ring-1 ring-line transition group-hover:ring-accent/60">
+            <MovieImage
+              src={next.thumbnailUrl}
+              alt=""
+              sizes="(min-width: 1024px) 320px, 100vw"
+              className="object-cover transition-transform duration-500 ease-cinema group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+            <span className="absolute bottom-3 left-3 grid size-10 place-items-center rounded-full bg-accent text-accent-foreground shadow-glow transition group-hover:scale-110">
+              <PlayIcon width={18} height={18} />
+            </span>
+          </div>
+          <p className="mt-2 line-clamp-2 text-sm font-semibold text-foreground group-hover:text-accent-strong">{next.title}</p>
+          <p className="text-xs text-muted">{[formatYear(next), formatDuration(next.durationSec)].filter(Boolean).join(" · ")}</p>
+        </Link>
+      </div>
+      {rest.length > 0 ? (
+        <ul className="space-y-3">
+          {rest.slice(0, SIDEBAR_COUNT).map((m) => (
+            <li key={m.id}>
+              <CompactMovie movie={m} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function CompactMovie({ movie }: { movie: MovieCard }) {
+  return (
+    <Link href={`/movies/${movie.slug}`} className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/5">
+      <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-line">
+        <MovieImage src={movie.thumbnailUrl} alt="" sizes="128px" className="object-cover" />
+        <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 text-caption font-semibold text-foreground">
+          {formatDuration(movie.durationSec)}
+        </span>
+      </div>
+      <div className="min-w-0 py-0.5">
+        <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:text-accent-strong">
+          {movie.title}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-muted">{[formatYear(movie), movie.channelTitle].filter(Boolean).join(" · ")}</p>
+      </div>
+    </Link>
   );
 }
 
@@ -159,16 +251,16 @@ function MovieDescription({ movie, synopsis }: { movie: MovieDetail; synopsis: s
   const original = movie.description.trim();
   if (!synopsis && !original) return null;
   return (
-    <div className="mx-auto max-w-6xl space-y-4 rounded-2xl border border-white/10 bg-surface/60 p-5">
+    <Card className="space-y-4">
       {synopsis ? (
         <div className="space-y-1.5">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-accent">Nội dung</h2>
-          <p className="whitespace-pre-line leading-relaxed text-white/85">{synopsis}</p>
+          <h2 className="text-caption font-semibold uppercase tracking-[0.2em] text-accent">Nội dung</h2>
+          <p className="whitespace-pre-line leading-relaxed text-foreground/85">{synopsis}</p>
         </div>
       ) : null}
       {original ? (
         <details className="group" open={!synopsis}>
-          <summary className="cursor-pointer text-sm font-semibold text-white/80 hover:text-white">
+          <summary className="cursor-pointer text-sm font-semibold text-foreground/80 hover:text-foreground">
             Mô tả gốc từ YouTube
           </summary>
           <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-muted">
@@ -176,13 +268,15 @@ function MovieDescription({ movie, synopsis }: { movie: MovieDetail; synopsis: s
           </p>
         </details>
       ) : null}
-    </div>
+    </Card>
   );
 }
 
+/** Related movies after the ones already listed in the sidebar (same memoized query order). */
 async function RelatedMovies({ movie }: { movie: MovieDetail }) {
-  const related = await getRelatedMovies(movie, 12);
-  return <MovieGrid movies={related} emptyText="Chưa có phim liên quan." />;
+  const related = await relatedFor(movie);
+  const more = related.slice(1 + SIDEBAR_COUNT);
+  return <MovieGrid movies={more.length > 0 ? more : related} emptyText="Chưa có phim liên quan." />;
 }
 
 function WatchSkeleton() {

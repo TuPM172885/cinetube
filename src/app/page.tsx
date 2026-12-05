@@ -1,11 +1,12 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
 import { getHomeSections } from "@/lib/catalog";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getContinueWatching } from "@/lib/user";
 import { progressRatio } from "@/lib/format";
-import Hero from "@/components/catalog/Hero";
+import HeroSlide from "@/components/catalog/Hero";
+import HeroCarousel from "@/components/catalog/HeroCarousel";
+import { ButtonLink } from "@/components/ui/Button";
 import MovieRow from "@/components/catalog/MovieRow";
 import EmptyState from "@/components/ui/EmptyState";
 import { RowSkeleton, Skeleton } from "@/components/ui/Skeleton";
@@ -29,14 +30,7 @@ async function HomeContent() {
         <h1 className="sr-only">CineTube</h1>
         <EmptyState
           title="Kho phim đang trống"
-          action={
-            <Link
-              href="/admin/sources"
-              className="rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-black transition hover:bg-accent-strong"
-            >
-              Thêm nguồn phim
-            </Link>
-          }
+          action={<ButtonLink href="/admin/sources">Thêm nguồn phim</ButtonLink>}
         >
           <p>Chưa có bộ phim nào được đồng bộ.</p>
           <p className="mt-1">
@@ -49,15 +43,23 @@ async function HomeContent() {
   }
 
   return (
-    <div className="space-y-10 pb-8">
-      {sections.featured ? <Hero movie={sections.featured} /> : <h1 className="sr-only">CineTube</h1>}
+    <div className="space-y-12 pb-8">
+      <h1 className="sr-only">CineTube — Xem phim hợp pháp từ YouTube</h1>
+      {sections.featuredList.length > 0 ? (
+        <HeroCarousel
+          labels={sections.featuredList.map((m) => m.title)}
+          slides={sections.featuredList.map((m, i) => (
+            <HeroSlide key={m.id} movie={m} eager={i === 0} />
+          ))}
+        />
+      ) : null}
 
       <Suspense fallback={null}>
         <ContinueWatchingRow />
       </Suspense>
 
+      <MovieRow id="popular" title="Top 10 xem nhiều" movies={sections.popular} href="/movies?sort=popular" ranked />
       <MovieRow id="latest" title="Mới cập nhật" movies={sections.latest} href="/movies?sort=new" />
-      <MovieRow id="popular" title="Xem nhiều" movies={sections.popular} href="/movies?sort=popular" />
       {sections.byGenre.map(({ genre, movies }) => (
         <MovieRow key={genre.slug} id={`genre-${genre.slug}`} title={genre.name} movies={movies} href={`/genres/${genre.slug}`} />
       ))}
