@@ -7,7 +7,7 @@ import { SERIES_STATUS } from "@/lib/constants";
 /** 16:9 card for a series: newest episode art, title, latest episode label. */
 export default function SeriesCard({ series, sizes }: { series: SeriesCardData; sizes: string }) {
   return (
-    <Link href={`/series/${series.slug}`} className="group block rounded-xl">
+    <Link href={`/series/${series.slug}`} className="group block rounded-xl transition active:scale-[0.97]">
       <div className="relative aspect-video overflow-hidden rounded-xl bg-surface-2 shadow-card ring-1 ring-line transition group-hover:ring-accent/60">
         {series.imageUrl ? (
           <MovieImage
@@ -24,8 +24,8 @@ export default function SeriesCard({ series, sizes }: { series: SeriesCardData; 
           {series.ageWarning ? <Badge tone="danger">18+</Badge> : null}
         </div>
         {series.latestLabel ? (
-          <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-caption font-semibold text-foreground">
-            Mới: {series.latestLabel}
+          <span className="absolute bottom-2 left-2 rounded-md bg-accent px-1.5 py-0.5 text-caption font-bold text-accent-foreground">
+            {series.latestLabel}
           </span>
         ) : null}
       </div>

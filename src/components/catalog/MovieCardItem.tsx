@@ -37,6 +37,8 @@ export default function MovieCardItem({
           className={cx(
             "relative overflow-hidden rounded-xl bg-surface-2 shadow-card ring-1 ring-line",
             "transition duration-300 ease-cinema group-hover:-translate-y-1 group-hover:shadow-pop group-hover:ring-accent/60",
+            // Touch: a quick press-in instead of hover lift.
+            "group-active:scale-[0.97] group-active:duration-100",
             poster ? "aspect-[2/3]" : "aspect-video",
           )}
         >

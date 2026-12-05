@@ -8,6 +8,7 @@ import { getProgressMap, getResumePosition, isInWatchlist } from "@/lib/user";
 import { getEpisodeContext } from "@/lib/series/catalog";
 import { episodeLabel } from "@/lib/series/group";
 import EpisodeRail from "@/components/series/EpisodeRail";
+import EpisodeStrip from "@/components/series/EpisodeStrip";
 import {
   formatDate,
   formatDuration,
@@ -19,7 +20,7 @@ import {
 } from "@/lib/format";
 import type { MovieCard } from "@/lib/types";
 import YouTubePlayer from "@/components/player/YouTubePlayer";
-import { ShareButton, TheaterButton, TheaterFrame, WatchProvider } from "@/components/player/WatchStage";
+import { AutoDimButton, ShareButton, TheaterButton, TheaterFrame, WatchProvider } from "@/components/player/WatchStage";
 import WatchlistButton from "@/components/user/WatchlistButton";
 import MovieGrid from "@/components/catalog/MovieGrid";
 import MovieImage from "@/components/catalog/MovieImage";
@@ -74,7 +75,7 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
       ])
     : [0, false, {}];
   const next = episode?.nav.next
-    ? { href: `/movies/${episode.nav.next.slug}`, label: episodeLabel(episode.nav.next) }
+    ? { href: `/movies/${episode.nav.next.slug}`, label: episodeLabel(episode.nav.next), thumbnailUrl: episode.nav.next.thumbnailUrl }
     : null;
   const channelUrl = `https://www.youtube.com/channel/${encodeURIComponent(movie.channelId)}`;
 
@@ -94,9 +95,9 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
             src={movie.backdropUrl || movie.thumbnailUrl}
             alt=""
             sizes="100vw"
-            className="scale-110 object-cover opacity-35 blur-3xl"
+            className="scale-110 object-cover opacity-25 blur-3xl brightness-75 saturate-75"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/85 to-background" />
         </div>
 
         <div className="mx-auto w-full max-w-7xl space-y-10 px-4 py-6 sm:px-6 lg:px-8">
@@ -111,9 +112,11 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
                 next={next}
               />
               {startAt > 0 ? (
-                <p className="mt-2 text-xs text-muted">Tiếp tục xem từ {formatTimestamp(startAt)}.</p>
+                <p className="mt-2 px-4 text-xs text-muted sm:px-0">Tiếp tục xem từ {formatTimestamp(startAt)}.</p>
               ) : null}
             </TheaterFrame>
+
+            {episode ? <EpisodeStrip ctx={episode} progress={progress} /> : null}
 
             <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="min-w-0 space-y-5">
@@ -148,6 +151,7 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
                   <WatchlistButton movieId={movie.id} initialInList={inList} loggedIn={Boolean(user)} />
                   <ShareButton title={movie.title} />
                   <TheaterButton />
+                  <AutoDimButton />
                 </div>
 
                 <p className="text-sm text-muted">
@@ -193,7 +197,7 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
               </div>
 
               {episode ? (
-                <aside aria-label="Danh sách tập">
+                <aside aria-label="Danh sách tập" className="hidden lg:block">
                   <EpisodeRail ctx={episode} progress={progress} />
                 </aside>
               ) : (
@@ -299,7 +303,7 @@ function MovieDescription({ movie, synopsis }: { movie: MovieDetail; synopsis: s
       {synopsis ? (
         <div className="space-y-1.5">
           <h2 className="text-caption font-semibold uppercase tracking-[0.2em] text-accent">Nội dung</h2>
-          <p className="whitespace-pre-line leading-relaxed text-foreground/85">{synopsis}</p>
+          <p className="prose-read whitespace-pre-line">{synopsis}</p>
         </div>
       ) : null}
       {original ? (

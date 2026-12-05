@@ -7,24 +7,43 @@ import MovieImage from "@/components/catalog/MovieImage";
 import { chipClasses } from "@/components/ui/Badge";
 import { CheckIcon } from "@/components/ui/Icons";
 import { cx } from "@/components/ui/cx";
+import EpisodeNumberGrid from "./EpisodeNumberGrid";
 
-/** Season jump links + each season's episodes, then full-season videos and compilations. Server-rendered, no JS. */
+/** Seasons longer than this always use the compact number grid; shorter ones use cards from sm up. */
+const CARD_LIMIT = 12;
+
+/**
+ * Season jump links (sticky while scrolling) + each season's episodes, then full-season videos and
+ * compilations. Phones get the compact number grid; highlightId marks the episode to watch next.
+ * Server-rendered, no JS.
+ */
 export default function EpisodeList({
   grouped,
   progress = {},
   currentId,
+  highlightId,
 }: {
   grouped: GroupedSeries;
   progress?: Record<string, ProgressState>;
   currentId?: string;
+  highlightId?: string;
 }) {
   const seasons = grouped.seasons;
+  const highlightSeason = seasons.find((s) => s.episodes.some((e) => e.primary.id === highlightId))?.season;
   return (
     <div className="space-y-8">
       {seasons.length > 1 ? (
-        <nav aria-label="Chọn mùa" className="scrollbar-none flex gap-2 overflow-x-auto">
+        <nav
+          aria-label="Chọn mùa"
+          className="scrollbar-none sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 flex gap-2 overflow-x-auto border-b border-line bg-background/90 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-xl lg:border lg:px-3"
+        >
           {seasons.map((s) => (
-            <a key={s.season} href={`#mua-${s.season}`} className={chipClasses(false)}>
+            <a
+              key={s.season}
+              href={`#mua-${s.season}`}
+              aria-current={s.season === highlightSeason ? "true" : undefined}
+              className={chipClasses(s.season === highlightSeason)}
+            >
               Mùa {s.season}
             </a>
           ))}
@@ -37,20 +56,27 @@ export default function EpisodeList({
       ) : null}
 
       {seasons.map((s) => (
-        <section key={s.season} id={`mua-${s.season}`} aria-labelledby={`mua-${s.season}-title`} className="scroll-mt-24 space-y-3">
+        <section key={s.season} id={`mua-${s.season}`} aria-labelledby={`mua-${s.season}-title`} className="scroll-mt-32 space-y-3">
           <h3 id={`mua-${s.season}-title`} className="text-lg font-bold text-foreground">
             Mùa {s.season}
             <span className="ml-2 text-sm font-normal text-muted">
               {s.episodes.length > 0 ? `${s.episodes.length} tập` : "trọn mùa"}
             </span>
           </h3>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(s.episodes.length > 0 ? s.episodes.map((e) => e.primary) : s.full.slice(0, 1)).map((v) => (
-              <li key={v.id}>
-                <EpisodeItem video={v} progress={progress[v.id]} current={v.id === currentId} />
-              </li>
-            ))}
-          </ul>
+          {s.episodes.length > 0 ? (
+            <div className={s.episodes.length > CARD_LIMIT ? "" : "sm:hidden"}>
+              <EpisodeNumberGrid videos={s.episodes.map((e) => e.primary)} progress={progress} highlightId={highlightId} />
+            </div>
+          ) : null}
+          {s.episodes.length === 0 || s.episodes.length <= CARD_LIMIT ? (
+            <ul className={cx("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", s.episodes.length > 0 && "max-sm:hidden")}>
+              {(s.episodes.length > 0 ? s.episodes.map((e) => e.primary) : s.full.slice(0, 1)).map((v) => (
+                <li key={v.id}>
+                  <EpisodeItem video={v} progress={progress[v.id]} current={v.id === currentId} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {s.episodes.length > 0 && s.full.length > 0 ? (
             <p className="text-sm text-muted">
               Có bản trọn mùa:{" "}
@@ -63,7 +89,7 @@ export default function EpisodeList({
       ))}
 
       {grouped.compilations.length > 0 ? (
-        <section id="xem-lien-mach" aria-labelledby="xem-lien-mach-title" className="scroll-mt-24 space-y-3">
+        <section id="xem-lien-mach" aria-labelledby="xem-lien-mach-title" className="scroll-mt-32 space-y-3">
           <h3 id="xem-lien-mach-title" className="text-lg font-bold text-foreground">
             Xem liền mạch
             <span className="ml-2 text-sm font-normal text-muted">bản gộp nhiều mùa / nhiều tập</span>

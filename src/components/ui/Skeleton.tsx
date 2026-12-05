@@ -1,7 +1,7 @@
 // Loading placeholders. Purely visual; the wrapping region announces the busy state.
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-surface-2 ${className}`} />;
+  return <div aria-hidden="true" className={`animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--color-surface-2)_25%,var(--color-surface-3)_50%,var(--color-surface-2)_75%)] bg-[length:200%_100%] ${className}`} />;
 }
 
 export function CardGridSkeleton({ count = 12 }: { count?: number }) {

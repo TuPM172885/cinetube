@@ -21,9 +21,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
 
 const SIZES: Record<ButtonSize, string> = {
   sm: "h-8 rounded-full px-3 text-xs",
-  md: "h-10 rounded-full px-5 text-sm",
+  // Mobile gets 44px touch targets; desktop keeps the denser size.
+  md: "h-11 rounded-full px-5 text-sm sm:h-10",
   lg: "h-12 rounded-full px-7 text-base",
-  icon: "size-10 rounded-full",
+  icon: "size-11 rounded-full sm:size-10",
   "icon-sm": "size-8 rounded-full",
 };
 

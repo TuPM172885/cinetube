@@ -85,24 +85,34 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
               {order.length} phần xem theo thứ tự
               {series.grouped.compilations.length > 0 ? ` · ${series.grouped.compilations.length} bản gộp` : ""}
             </p>
-            {series.description ? <p className="max-w-3xl whitespace-pre-line text-foreground/85">{series.description}</p> : null}
+            {series.description ? <p className="prose-read whitespace-pre-line">{series.description}</p> : null}
             {resume ? (
-              <ButtonLink href={`/movies/${resume.slug}`} size="lg">
-                <PlayIcon width={18} height={18} />
-                {touched >= 0 ? "Xem tiếp" : "Xem từ đầu"}: {episodeLabel(resume)}
-              </ButtonLink>
+              <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+                <ButtonLink href={`/movies/${resume.slug}`} size="lg">
+                  <PlayIcon width={18} height={18} />
+                  {touched >= 0 ? "Xem tiếp" : "Xem từ đầu"}: {episodeLabel(resume)}
+                </ButtonLink>
+                {touched >= 0 && order[0] && order[0].id !== resume.id ? (
+                  <ButtonLink href={`/movies/${order[0].slug}`} size="lg" variant="outline">
+                    Xem từ đầu
+                  </ButtonLink>
+                ) : null}
+                <ButtonLink href="#chon-tap" size="lg" variant="ghost">
+                  Chọn tập
+                </ButtonLink>
+              </div>
             ) : null}
           </div>
         </div>
       </section>
 
       <div className="mx-auto w-full max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
-        <section aria-labelledby="episodes-title" className="space-y-4">
+        <section id="chon-tap" aria-labelledby="episodes-title" className="scroll-mt-20 space-y-4">
           <h2 id="episodes-title" className="text-xl font-bold text-foreground">
             Danh sách tập
           </h2>
           {series.videos.length > 0 ? (
-            <EpisodeList grouped={series.grouped} progress={progress} />
+            <EpisodeList grouped={series.grouped} progress={progress} highlightId={resume?.id} />
           ) : (
             <p className="text-sm text-muted">Chưa có tập nào được duyệt.</p>
           )}
