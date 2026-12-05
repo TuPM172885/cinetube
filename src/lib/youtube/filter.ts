@@ -3,8 +3,8 @@ import { parseIsoDuration } from "./duration";
 import { bestThumbnail, type YtVideo } from "./client";
 
 export type VideoFilterOptions = {
-  /** Minimum length in minutes (MIN_MOVIE_DURATION_MIN). 0 disables the check. */
-  minDurationMin: number;
+  /** Minimum length in seconds (per source, or MIN_MOVIE_DURATION_MIN × 60). 0 disables the check. */
+  minDurationSec: number;
   /** ISO 3166-1 alpha-2 country the site serves (APP_REGION). */
   region: string;
 };
@@ -102,7 +102,7 @@ export function evaluateVideo(video: YtVideo | undefined, opts: VideoFilterOptio
   if (live === "live" || live === "upcoming") return reject("LIVE");
   if (video.status?.uploadStatus && !["processed", "uploaded"].includes(video.status.uploadStatus)) return reject("NOT_PROCESSED");
   if (!fields || fields.durationSec <= 0) return reject("NOT_PROCESSED");
-  if (opts.minDurationMin > 0 && fields.durationSec < opts.minDurationMin * 60) return reject("TOO_SHORT");
+  if (opts.minDurationSec > 0 && fields.durationSec < opts.minDurationSec) return reject("TOO_SHORT");
   return { ok: true, fields };
 }
 

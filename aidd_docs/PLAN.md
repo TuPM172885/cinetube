@@ -91,4 +91,6 @@ Sở hữu: `src/lib/auth/**`, `src/lib/user.ts`, `src/app/(auth)/**`, `src/app/
 
 Phase 2 — nâng cấp giao diện: xem [PLAN-phase2-ui.md](PLAN-phase2-ui.md).
 
+Phase 3 — tổng hợp phim AI nhiều tập từ nhiều kênh (nới quy tắc nguồn cho loại `AI_SERIES`): xem [PLAN-ai-series.md](PLAN-ai-series.md).
+
 Việc tiếp theo (cần người dùng): YouTube/TMDB/Anthropic API key thật, danh sách kênh chính chủ, chọn nơi deploy + PostgreSQL.

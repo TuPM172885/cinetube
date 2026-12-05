@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertIcon, ExternalLinkIcon } from "@/components/ui/Icons";
 import { loadYouTubeApi, PLAYER_STATE, type YTPlayer } from "@/components/player/youtube-api";
+import NextEpisodeCountdown, { type NextEpisode } from "@/components/player/NextEpisodeCountdown";
+import { useWatch } from "@/components/player/WatchStage";
 
 type Props = {
   youtubeId: string;
@@ -13,6 +15,8 @@ type Props = {
   /** Resume position in seconds. */
   startAt: number;
   loggedIn: boolean;
+  /** Series episode to offer when this video ends (shown below the player, never over it). */
+  next?: NextEpisode | null;
 };
 
 type PlayerError = number | "load";
@@ -38,13 +42,16 @@ export function playerErrorMessage(code: PlayerError): string {
   }
 }
 
-export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }: Props) {
+export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, next }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   /** Latest known position; used as the start point if the player is re-created (e.g. back navigation). */
   const positionRef = useRef(Math.max(0, Math.floor(startAt || 0)));
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<PlayerError | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [ended, setEnded] = useState(false);
+  /** Tells the watch stage when video is playing (drives auto-dim). Stable useState setter. */
+  const { setPlaying } = useWatch();
 
   useEffect(() => {
     const host = hostRef.current;
@@ -143,20 +150,26 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
               switch (e.data) {
                 case PLAYER_STATE.PLAYING:
                   hasPlayed = true;
+                  setEnded(false);
+                  setPlaying(true);
                   startTicker();
                   break;
                 case PLAYER_STATE.PAUSED:
+                  setPlaying(false);
                   stopTicker();
                   report("fetch");
                   break;
                 case PLAYER_STATE.ENDED:
+                  setPlaying(false);
                   stopTicker();
                   report("fetch", true);
+                  setEnded(true);
                   break;
               }
             },
             onError: (e) => {
               stopTicker();
+              setPlaying(false);
               if (cancelled) return;
               setError(e.data);
               setStatus("error");
@@ -174,6 +187,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
       // Unmount or hidden by client navigation: save where we are, then tear down.
       report("fetch");
       cancelled = true;
+      setPlaying(false);
       stopTicker();
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -185,13 +199,14 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
       player = null;
       host.replaceChildren();
     };
-  }, [youtubeId, movieId, loggedIn, attempt]);
+  }, [youtubeId, movieId, loggedIn, attempt, setPlaying]);
 
   const resumeAt = Math.max(0, Math.floor(startAt || 0));
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}${resumeAt > 0 ? `&t=${resumeAt}s` : ""}`;
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-2xl shadow-black/60 ring-1 ring-white/10">
+    <>
+    <div className="relative aspect-video w-full overflow-hidden bg-black shadow-2xl sm:rounded-xl shadow-black/60 ring-1 ring-white/10">
       {status === "loading" ? (
         <div role="status" className="absolute inset-0 grid place-items-center text-sm text-white/60">
           <span className="flex items-center gap-3">
@@ -244,5 +259,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
         </div>
       ) : null}
     </div>
+    {ended && next ? <NextEpisodeCountdown {...next} onCancel={() => setEnded(false)} /> : null}
+    </>
   );
 }

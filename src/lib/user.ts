@@ -67,3 +67,23 @@ export async function getWatchHistory(userId: string, limit = 100): Promise<Hist
 export async function removeFromHistory(userId: string, movieId: string): Promise<void> {
   await db.watchProgress.deleteMany({ where: { userId, movieId } });
 }
+
+export type ProgressState = { ratio: number; finished: boolean };
+
+/** The user's progress on a set of videos (e.g. a series' episodes), keyed by movie id. */
+export async function getProgressMap(userId: string, movieIds: string[]): Promise<Record<string, ProgressState>> {
+  if (movieIds.length === 0) return {};
+  const rows = await db.watchProgress.findMany({
+    where: { userId, movieId: { in: movieIds } },
+    select: { movieId: true, positionSec: true, durationSec: true },
+  });
+  return Object.fromEntries(
+    rows.map((r) => [
+      r.movieId,
+      {
+        finished: isFinished(r.positionSec, r.durationSec),
+        ratio: r.durationSec > 0 ? Math.min(1, r.positionSec / r.durationSec) : 0,
+      },
+    ]),
+  );
+}

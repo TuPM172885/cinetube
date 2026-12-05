@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getHomeSections } from "@/lib/catalog";
+import { listSeries } from "@/lib/series/catalog";
+import SeriesRow from "@/components/series/SeriesRow";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getContinueWatching } from "@/lib/user";
 import { progressRatio } from "@/lib/format";
@@ -22,9 +24,9 @@ export default function HomePage() {
 async function HomeContent() {
   // Catalog data changes with every sync/admin action: always read it at request time.
   await connection();
-  const sections = await getHomeSections();
+  const [sections, series] = await Promise.all([getHomeSections(), listSeries({ pageSize: 18 })]);
 
-  if (sections.totalMovies === 0) {
+  if (sections.totalMovies === 0 && series.total === 0) {
     return (
       <div className="px-4 py-20">
         <h1 className="sr-only">CineTube</h1>
@@ -57,6 +59,8 @@ async function HomeContent() {
       <Suspense fallback={null}>
         <ContinueWatchingRow />
       </Suspense>
+
+      <SeriesRow id="ai-series" title="Phim AI mới ra tập" series={series.series} href="/series" />
 
       <MovieRow id="popular" title="Top 10 xem nhiều" movies={sections.popular} href="/movies?sort=popular" ranked />
       <MovieRow id="latest" title="Mới cập nhật" movies={sections.latest} href="/movies?sort=new" />

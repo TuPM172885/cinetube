@@ -8,6 +8,7 @@ import { addSource, syncSource } from "@/lib/sync";
 import { MOVIE_STATUS } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { publishBlockReason } from "@/components/admin/movie-rules";
+import { sourceSettingsSchema } from "@/components/admin/source-settings";
 import type { SyncResult } from "@/lib/types";
 
 export type ActionResult = { ok: boolean; message: string } | null;
@@ -36,11 +37,13 @@ export async function addSourceAction(_prev: ActionResult, formData: FormData): 
     .max(500)
     .safeParse(formData.get("input") ?? "");
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ." };
+  const settings = sourceSettingsSchema.safeParse(Object.fromEntries(formData));
+  if (!settings.success) return { ok: false, message: settings.error.issues[0]?.message ?? "Cài đặt nguồn không hợp lệ." };
 
   let sourceId: string;
   let title: string;
   try {
-    const source = await addSource(parsed.data);
+    const source = await addSource(parsed.data, settings.data);
     sourceId = source.id;
     title = source.title;
   } catch (e) {

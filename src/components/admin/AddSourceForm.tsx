@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { cx } from "@/components/ui/cx";
 import { PlusIcon } from "@/components/ui/Icons";
+import SourceSettingsFields from "@/components/admin/SourceSettingsFields";
 
 export default function AddSourceForm({ disabled }: { disabled?: boolean }) {
   const [state, action, pending] = useActionState<ActionResult, FormData>(addSourceAction, null);
@@ -36,12 +37,14 @@ export default function AddSourceForm({ disabled }: { disabled?: boolean }) {
           {pending ? "Đang xử lý…" : "Thêm nguồn"}
         </Button>
       </div>
+      <SourceSettingsFields idPrefix="new-source" />
       <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" name="syncNow" defaultChecked className="size-4 accent-[var(--color-accent)]" />
         Đồng bộ ngay sau khi thêm
       </label>
       <p id="source-help" className="text-xs text-subtle">
-        Chỉ thêm kênh/playlist chính chủ có quyền phát hành phim hợp pháp. Hỗ trợ: <code>/channel/UC…</code>,{" "}
+        Phim lẻ: chỉ thêm kênh/playlist chính chủ. Phim AI nhiều tập: được thêm kênh lồng tiếng (xem chính sách
+        bản quyền), video mới sẽ vào hàng chờ duyệt. Hỗ trợ: <code>/channel/UC…</code>,{" "}
         <code>/@handle</code>, URL có <code>?list=</code>, hoặc ID thô.
       </p>
       {state && (

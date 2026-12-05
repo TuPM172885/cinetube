@@ -7,7 +7,7 @@ import {
   type YtVideo,
 } from "@/lib/youtube";
 
-const OPTS = { minDurationMin: 40, region: "VN" };
+const OPTS = { minDurationSec: 40 * 60, region: "VN" };
 
 function video(overrides: Partial<{
   id: string;
@@ -77,8 +77,8 @@ describe("evaluateVideo", () => {
     expect(evaluateVideo(undefined, OPTS)).toEqual({ ok: false, reason: "NOT_FOUND", fields: null });
   });
 
-  it("respects minDurationMin = 0 and other regions", () => {
-    expect(evaluateVideo(video({ duration: "PT3M" }), { ...OPTS, minDurationMin: 0 }).ok).toBe(true);
+  it("respects minDurationSec = 0 and other regions", () => {
+    expect(evaluateVideo(video({ duration: "PT3M" }), { ...OPTS, minDurationSec: 0 }).ok).toBe(true);
     const blockedElsewhere = evaluateVideo(video({ blocked: ["us", "DE"] }), OPTS);
     expect(blockedElsewhere.ok).toBe(true);
     if (blockedElsewhere.ok) expect(blockedElsewhere.fields.blockedRegions).toBe('["DE","US"]');

@@ -3,7 +3,7 @@
 import type { Prisma, Source } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { MOVIE_STATUS, SOURCE_TYPE, SYNC_KIND } from "@/lib/constants";
+import { AI_SERIES_MIN_DURATION_SEC, MOVIE_STATUS, SOURCE_KIND, SOURCE_TYPE, SYNC_KIND } from "@/lib/constants";
 import type { SyncResult } from "@/lib/types";
 import { uniqueSlug } from "@/lib/slug";
 import {
@@ -20,6 +20,8 @@ import { createTmdbClient } from "@/lib/tmdb";
 import { summarizeMovie } from "@/lib/ai/summary";
 import { genresForTmdbIds } from "./genres";
 import { decideHealth } from "./health";
+import { deriveEpisodeFields, type EpisodeFields } from "@/lib/series/assign";
+import { parseAliases, type SeriesCandidate } from "@/lib/series/parse";
 import {
   PLAYLIST_HARD_CAP,
   planVideoFetch,
@@ -53,8 +55,17 @@ function youtube(): YouTubeClient {
   return createYouTubeClient(env.YOUTUBE_API_KEY);
 }
 
-function filterOptions() {
-  return { minDurationMin: env.MIN_MOVIE_DURATION_MIN, region: env.APP_REGION.toUpperCase() };
+type SourceRules = Pick<Source, "kind" | "minDurationSec">;
+
+/** Minimum video length for a source: its own setting, else 5 min for AI series, else MIN_MOVIE_DURATION_MIN. */
+export function minDurationSecFor(source: SourceRules | null | undefined, envMinutes = env.MIN_MOVIE_DURATION_MIN): number {
+  if (source?.minDurationSec != null) return Math.max(0, source.minDurationSec);
+  if (source?.kind === SOURCE_KIND.AI_SERIES) return AI_SERIES_MIN_DURATION_SEC;
+  return envMinutes * 60;
+}
+
+function filterOptions(source?: SourceRules | null) {
+  return { minDurationSec: minDurationSecFor(source), region: env.APP_REGION.toUpperCase() };
 }
 
 function emptyResult(sourceId: string | null): SyncResult {
@@ -69,8 +80,16 @@ function errorMessage(e: unknown): string {
 // A2 addSource
 // ---------------------------------------------------------------------------------------------
 
+/** Per-source settings chosen when adding a source (all optional; defaults = an ordinary MOVIE source). */
+export type SourceSettings = {
+  kind?: string;
+  minDurationSec?: number | null;
+  ageWarning?: boolean;
+  numberingStyle?: string | null;
+};
+
 /** Parse a YouTube channel/playlist URL, @handle, or raw id; create the Source. Throws a user-readable Error on bad input. */
-export async function addSource(input: string): Promise<Source> {
+export async function addSource(input: string, settings: SourceSettings = {}): Promise<Source> {
   const parsed = parseSourceInput(input); // throws SourceInputError (Vietnamese message)
   const yt = youtube();
 
@@ -81,6 +100,7 @@ export async function addSource(input: string): Promise<Source> {
       if (!pl?.snippet) throw new Error(`Không tìm thấy playlist ${parsed.playlistId} (playlist bị xóa hoặc đang ở chế độ riêng tư).`);
       return await db.source.create({
         data: {
+          ...settings,
           type: SOURCE_TYPE.PLAYLIST,
           youtubeId: pl.id,
           title: pl.snippet.title,
@@ -105,6 +125,7 @@ export async function addSource(input: string): Promise<Source> {
     await assertNotExists(ch.id);
     return await db.source.create({
       data: {
+        ...settings,
         type: SOURCE_TYPE.CHANNEL,
         youtubeId: ch.id,
         title: ch.snippet.title,
@@ -207,7 +228,12 @@ async function resolvePlaylistId(yt: YouTubeClient, source: Source): Promise<str
 export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
   const counts = { added: 0, updated: 0, hidden: 0, skipped: 0 };
   if (videos.length === 0) return counts;
-  const opts = filterOptions();
+  const source = sourceId
+    ? await db.source.findUnique({ where: { id: sourceId }, select: { kind: true, minDurationSec: true, numberingStyle: true } })
+    : null;
+  const opts = filterOptions(source);
+  const isAiSeries = source?.kind === SOURCE_KIND.AI_SERIES;
+  const candidates = isAiSeries ? await seriesCandidates() : [];
   const existing: StoredMovie[] = [];
   for (const chunk of chunks(videos.map((v) => v.id), ID_CHUNK)) {
     existing.push(...(await db.movie.findMany({ where: { youtubeId: { in: chunk } }, select: STORED_MOVIE_SELECT })));
@@ -223,7 +249,10 @@ export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
         counts.skipped++;
         continue;
       }
-      const created = await createMovie(verdict.fields, sourceId);
+      const episode = isAiSeries
+        ? deriveEpisodeFields(verdict.fields.title, { style: source?.numberingStyle, channelTitle: verdict.fields.channelTitle, candidates })
+        : null;
+      const created = await createMovie(verdict.fields, sourceId, episode);
       if (created.ok) {
         counts.added++;
         continue;
@@ -303,10 +332,13 @@ type CreateOutcome = { ok: true } | { ok: false; existing: StoredMovie | null };
  * slug → retry once with a slug embedding the (unique) video id; youtubeId → another sync stored the
  * video first, return that row so the caller updates it. Never throws for P2002, so a batch is never aborted.
  */
-async function createMovie(f: VideoFields, sourceId: string | null): Promise<CreateOutcome> {
+async function createMovie(f: VideoFields, sourceId: string | null, episode: EpisodeFields | null = null): Promise<CreateOutcome> {
   const isTaken = async (slug: string) => (await db.movie.findUnique({ where: { slug }, select: { id: true } })) !== null;
+  const { seriesId, ...episodeCols } = episode ?? { seriesId: null };
   const data = (slug: string): Prisma.MovieCreateInput => ({
     ...f,
+    ...episodeCols,
+    ...(seriesId ? { series: { connect: { id: seriesId } } } : {}),
     slug,
     status: MOVIE_STATUS.ACTIVE,
     lastCheckedAt: new Date(),
@@ -405,6 +437,16 @@ export async function checkMoviesHealth(limit = 200): Promise<SyncResult> {
 // A5 enrichMovies
 // ---------------------------------------------------------------------------------------------
 
+const NOT_AI_SERIES = {
+  OR: [{ sourceId: null }, { source: { kind: { not: SOURCE_KIND.AI_SERIES } } }],
+} satisfies Prisma.MovieWhereInput;
+
+/** Every visible series as a matching candidate (title + aliases). */
+export async function seriesCandidates(): Promise<SeriesCandidate[]> {
+  const rows = await db.series.findMany({ where: { hiddenByAdmin: false }, select: { id: true, title: true, aliases: true } });
+  return rows.map((r) => ({ id: r.id, title: r.title, aliases: parseAliases(r.aliases) }));
+}
+
 /** tmdbId value meaning "looked up on TMDB, no match" — prevents re-searching the same title forever. */
 export const TMDB_NO_MATCH = 0;
 
@@ -422,7 +464,8 @@ export async function enrichMovies(limit = 50): Promise<SyncResult> {
   if (useTmdb) {
     const tmdb = createTmdbClient(env.TMDB_API_KEY);
     const movies = await db.movie.findMany({
-      where: { tmdbId: null, status: { not: MOVIE_STATUS.REMOVED } },
+      // AI series are not on TMDB: searching their titles would only attach wrong posters.
+      where: { tmdbId: null, status: { not: MOVIE_STATUS.REMOVED }, ...NOT_AI_SERIES },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: { id: true, title: true, releaseYear: true, posterUrl: true, backdropUrl: true, overview: true, rating: true, country: true },

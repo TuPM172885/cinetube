@@ -3,7 +3,7 @@
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { MOVIE_STATUS, PAGE_SIZE } from "@/lib/constants";
+import { MOVIE_STATUS, PAGE_SIZE, SERIES_MATCH, VIDEO_KIND } from "@/lib/constants";
 import { movieCardSelect, type MovieCard } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
@@ -131,7 +131,8 @@ export function buildMovieWhere(params: Pick<NormalizedListParams, "q" | "genre"
   if (params.genre) and.push({ genres: { some: { slug: params.genre } } });
   if (params.year) and.push({ releaseYear: params.year });
 
-  return and.length > 0 ? { status: MOVIE_STATUS.ACTIVE, AND: and } : { status: MOVIE_STATUS.ACTIVE };
+  const base = { status: MOVIE_STATUS.ACTIVE, videoKind: VIDEO_KIND.MOVIE };
+  return and.length > 0 ? { ...base, AND: and } : base;
 }
 
 export function buildMovieOrderBy(sort: SortKey): Prisma.MovieOrderByWithRelationInput[] {
@@ -206,7 +207,17 @@ export async function listMovies(input: ListMoviesParams | RawSearchParams = {})
   };
 }
 
-const activeOnly = { status: MOVIE_STATUS.ACTIVE } satisfies Prisma.MovieWhereInput;
+/** Film listings: ACTIVE ordinary films. AI-series videos are listed on /series instead. */
+const activeOnly = { status: MOVIE_STATUS.ACTIVE, videoKind: VIDEO_KIND.MOVIE } satisfies Prisma.MovieWhereInput;
+
+/**
+ * What /movies/<slug> may play: ACTIVE films, plus AI-series videos an admin confirmed in a visible series.
+ * Unreviewed AI-series videos stay private.
+ */
+export const watchableOnly = {
+  status: MOVIE_STATUS.ACTIVE,
+  OR: [{ videoKind: VIDEO_KIND.MOVIE }, { seriesMatch: SERIES_MATCH.CONFIRMED, series: { hiddenByAdmin: false } }],
+} satisfies Prisma.MovieWhereInput;
 
 /** Extra fields for the home hero banner. */
 const featuredSelect = {
@@ -300,7 +311,7 @@ export type MovieDetail = Prisma.MovieGetPayload<{ include: typeof movieDetailIn
 export const getMovieBySlug = cache(async (slug: string): Promise<MovieDetail | null> => {
   if (!slug || slug.length > 200) return null;
   return db.movie.findFirst({
-    where: { slug, ...activeOnly },
+    where: { slug, ...watchableOnly },
     include: movieDetailInclude,
   });
 });
@@ -409,9 +420,9 @@ export const getGenreBySlug = cache(async (slug: string) => {
 // (file-conventions/loading.md "Status codes") recommend checking the slug in Proxy.
 // The pages still call notFound() as a fallback.
 
-export type CatalogDetailPath = { kind: "movie" | "genre"; slug: string };
+export type CatalogDetailPath = { kind: "movie" | "genre" | "series"; slug: string };
 
-const DETAIL_PATH = /^\/(movies|genres)\/([^/]+)\/?$/;
+const DETAIL_PATH = /^\/(movies|genres|series)\/([^/]+)\/?$/;
 
 /** `/movies/<slug>` or `/genres/<slug>` → its kind and decoded slug; anything else → null. */
 export function parseCatalogDetailPath(pathname: string): CatalogDetailPath | null {
@@ -423,7 +434,7 @@ export function parseCatalogDetailPath(pathname: string): CatalogDetailPath | nu
   } catch {
     slug = ""; // malformed escape: cannot match any slug
   }
-  return { kind: m[1] === "movies" ? "movie" : "genre", slug };
+  return { kind: m[1] === "movies" ? "movie" : m[1] === "series" ? "series" : "genre", slug };
 }
 
 /**
@@ -437,7 +448,10 @@ export async function catalogDetailExists(pathname: string): Promise<boolean> {
   const { kind, slug } = target;
   if (!slug || slug.length > 200) return false;
   if (kind === "movie") {
-    return (await db.movie.findFirst({ where: { slug, ...activeOnly }, select: { id: true } })) !== null;
+    return (await db.movie.findFirst({ where: { slug, ...watchableOnly }, select: { id: true } })) !== null;
+  }
+  if (kind === "series") {
+    return (await db.series.findFirst({ where: { slug, hiddenByAdmin: false }, select: { id: true } })) !== null;
   }
   return (await db.genre.findUnique({ where: { slug }, select: { id: true } })) !== null;
 }

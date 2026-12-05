@@ -14,3 +14,33 @@ export const SESSION_COOKIE = "ct_session";
 export const SESSION_TTL_DAYS = 30;
 
 export const PAGE_SIZE = 24;
+
+// Phase 3 — multi-episode AI series.
+export const SOURCE_KIND = { MOVIE: "MOVIE", AI_SERIES: "AI_SERIES" } as const;
+export type SourceKind = (typeof SOURCE_KIND)[keyof typeof SOURCE_KIND];
+
+export const VIDEO_KIND = {
+  MOVIE: "MOVIE",
+  EPISODE: "EPISODE",
+  SEASON: "SEASON",
+  COMPILATION: "COMPILATION",
+  STANDALONE: "STANDALONE",
+} as const;
+export type VideoKind = (typeof VIDEO_KIND)[keyof typeof VIDEO_KIND];
+
+export const SERIES_STATUS = { ONGOING: "ONGOING", COMPLETED: "COMPLETED" } as const;
+export type SeriesStatus = (typeof SERIES_STATUS)[keyof typeof SERIES_STATUS];
+
+export const SERIES_MATCH = { AUTO: "AUTO", CONFIRMED: "CONFIRMED", REJECTED: "REJECTED" } as const;
+export type SeriesMatch = (typeof SERIES_MATCH)[keyof typeof SERIES_MATCH];
+
+/**
+ * How a channel's "Phần / Mùa / Tập" words map to season/episode.
+ * PART_EPISODE: "Phần 5 - Tập 7" → season 5, episode 7 (Thảo Lác). "Phần N" alone = season N.
+ * SEASON_PART: "Mùa 5 - Phần 7" → season 5, episode 7 (Giấc Mộng Tu Tiên). "Phần N" alone = episode N.
+ */
+export const NUMBERING_STYLE = { PART_EPISODE: "PART_EPISODE", SEASON_PART: "SEASON_PART" } as const;
+export type NumberingStyle = (typeof NUMBERING_STYLE)[keyof typeof NUMBERING_STYLE];
+
+/** Default minimum video length for AI_SERIES sources (seconds). */
+export const AI_SERIES_MIN_DURATION_SEC = 300;

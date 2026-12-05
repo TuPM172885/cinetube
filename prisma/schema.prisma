@@ -15,55 +15,77 @@ datasource db {
 
 /// A whitelisted YouTube source (an official channel or playlist) that the sync job reads.
 model Source {
-  id           String    @id @default(cuid())
-  type         String // SOURCE_TYPE: CHANNEL | PLAYLIST
-  youtubeId    String    @unique // channelId (UC...) or playlistId (PL...)
-  title        String
-  thumbnailUrl String?
+  id                String    @id @default(cuid())
+  type              String // SOURCE_TYPE: CHANNEL | PLAYLIST
+  youtubeId         String    @unique // channelId (UC...) or playlistId (PL...)
+  title             String
+  thumbnailUrl      String?
   /// For CHANNEL sources: the channel's "uploads" playlist id, resolved on first sync.
   uploadsPlaylistId String?
-  enabled      Boolean   @default(true)
-  lastSyncedAt DateTime?
-  createdAt    DateTime  @default(now())
-  movies       Movie[]
-  syncLogs     SyncLog[]
+  enabled           Boolean   @default(true)
+  /// SOURCE_KIND: MOVIE (official channel, feature films) | AI_SERIES (multi-episode AI series; may be a re-voicing channel)
+  kind              String    @default("MOVIE")
+  /// Minimum video length in seconds; null → MIN_MOVIE_DURATION_MIN (AI_SERIES default: 300).
+  minDurationSec    Int?
+  /// The channel marks its content 18+: show an age warning on its videos.
+  ageWarning        Boolean   @default(false)
+  /// NUMBERING_STYLE: how "Phần/Mùa/Tập" map to season/episode (null → PART_EPISODE).
+  numberingStyle    String?
+  lastSyncedAt      DateTime?
+  createdAt         DateTime  @default(now())
+  movies            Movie[]
+  syncLogs          SyncLog[]
 }
 
 model Movie {
-  id            String    @id @default(cuid())
-  youtubeId     String    @unique
-  slug          String    @unique
-  title         String
-  description   String    @default("")
-  thumbnailUrl  String
-  durationSec   Int
-  publishedAt   DateTime
-  channelId     String
-  channelTitle  String
-  viewCount     Int       @default(0)
-  embeddable    Boolean   @default(true)
+  id             String   @id @default(cuid())
+  youtubeId      String   @unique
+  slug           String   @unique
+  title          String
+  description    String   @default("")
+  thumbnailUrl   String
+  durationSec    Int
+  publishedAt    DateTime
+  channelId      String
+  channelTitle   String
+  viewCount      Int      @default(0)
+  embeddable     Boolean  @default(true)
   /// JSON array of ISO country codes where the video is blocked, e.g. ["DE","US"].
   blockedRegions String   @default("[]")
   /// MOVIE_STATUS: ACTIVE | HIDDEN | REMOVED
-  status        String    @default("ACTIVE")
+  status         String   @default("ACTIVE")
   /// True when an admin hid the movie by hand: sync/health checks must never auto-restore it.
-  hiddenByAdmin Boolean   @default(false)
+  hiddenByAdmin  Boolean  @default(false)
 
   // Enrichment (TMDB / AI). All optional.
-  tmdbId        Int?
-  posterUrl     String?
-  backdropUrl   String?
-  overview      String?
-  releaseYear   Int?
-  country       String?
-  rating        Float?
-  aiSummary     String?
+  tmdbId      Int?
+  posterUrl   String?
+  backdropUrl String?
+  overview    String?
+  releaseYear Int?
+  country     String?
+  rating      Float?
+  aiSummary   String?
 
-  sourceId      String?
-  source        Source?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
-  genres        Genre[]
-  watchlist     WatchlistItem[]
-  progress      WatchProgress[]
+  // Multi-episode AI series (Phase 3). videoKind = MOVIE for ordinary films.
+  seriesId       String?
+  series         Series? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  /// VIDEO_KIND: MOVIE | EPISODE | SEASON | COMPILATION | STANDALONE
+  videoKind      String  @default("MOVIE")
+  seasonFrom     Int?
+  seasonTo       Int?
+  episodeFrom    Int?
+  episodeTo      Int?
+  /// SERIES_MATCH: AUTO (suggested, not public) | CONFIRMED (admin approved, public) | REJECTED
+  seriesMatch    String?
+  /// Set when an admin removed the video after a copyright complaint.
+  takedownReason String?
+
+  sourceId  String?
+  source    Source?         @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  genres    Genre[]
+  watchlist WatchlistItem[]
+  progress  WatchProgress[]
 
   lastCheckedAt DateTime?
   createdAt     DateTime  @default(now())
@@ -71,6 +93,27 @@ model Movie {
 
   @@index([status, publishedAt])
   @@index([status, viewCount])
+  @@index([seriesId, seasonFrom, episodeFrom])
+}
+
+/// A multi-episode (AI) series. Its episodes are Movie rows from one or more sources.
+model Series {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  /// JSON array of other titles channels use for this series (for matching).
+  aliases        String   @default("[]")
+  description    String   @default("")
+  posterUrl      String?
+  /// SERIES_STATUS: ONGOING | COMPLETED
+  status         String   @default("ONGOING")
+  isAI           Boolean  @default(true)
+  ageWarning     Boolean  @default(false)
+  hiddenByAdmin  Boolean  @default(false)
+  takedownReason String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  videos         Movie[]
 }
 
 model Genre {
