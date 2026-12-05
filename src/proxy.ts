@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+// Not the cached wrapper: "use cache" is not available in Proxy. It is one indexed lookup by unique slug.
 import { catalogDetailExists } from "@/lib/catalog";
 
 // With cacheComponents, notFound() inside a streamed page can't change the HTTP status

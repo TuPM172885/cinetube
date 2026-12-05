@@ -280,7 +280,19 @@ Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5
 | `/admin/series` | Danh sách bộ phim AI, tạo bộ (tên chuẩn + tên khác); `/admin/series/[id]` sửa bộ, bỏ duyệt/gỡ từng video, gỡ cả bộ |
 | `/admin/series/review` | Hàng chờ duyệt tập phim AI (lọc theo nguồn/đề xuất, sửa mùa/tập/loại, xác nhận hàng loạt) |
 
-Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm mới giao diện.
+Sau mỗi thay đổi, action gọi `expireCatalogNow()` (xóa cache danh mục) rồi `revalidatePath("/", "layout")` để làm mới giao diện.
+
+### 6.8 Cache danh mục & hiệu năng
+
+- Server Vercel chạy ở `sin1` (Singapore, `vercel.json` → `regions`), cùng vùng với Neon (`ap-southeast-1`).
+  Đổi vùng DB thì phải đổi `regions` theo, nếu không mỗi truy vấn tốn thêm ~200 ms đi về.
+- Trang công khai đọc danh mục qua `src/lib/catalog-cache.ts`: các hàm `"use cache"` gắn tag `catalog`
+  (`cacheLife`: làm mới tối đa 10 phút một lần). Nhờ vậy trang chủ, danh sách, thể loại, Header nằm sẵn trong
+  HTML prerender; chỉ phần riêng từng người (xem tiếp, theo dõi, xem sau) còn đọc DB theo request. Tìm kiếm có `q` không cache.
+- **Mọi chỗ ghi làm thay đổi trang công khai phải xóa cache**: Server Action gọi `expireCatalogNow()`; Route Handler /
+  `after()` gọi `expireCatalog()` (đã có ở `/api/cron/{sync,health,rss}` và `/api/tick`). CLI `npm run sync`
+  không xóa được cache — trang tự cập nhật sau tối đa 10 phút.
+- `src/proxy.ts` không dùng được `"use cache"` nên vẫn tra slug trực tiếp (một truy vấn theo index).
 
 ## 7. API & điểm vào
 

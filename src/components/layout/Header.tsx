@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Form from "next/form";
 import Link from "next/link";
-import { connection } from "next/server";
 import UserMenu from "@/components/user/UserMenu";
 import GenreMenu from "@/components/layout/GenreMenu";
 import NavLinks from "@/components/layout/NavLinks";
@@ -9,14 +8,13 @@ import { NavLinksView, navLinkClass } from "@/components/layout/nav-shared";
 import MobileNav from "@/components/layout/MobileNav";
 import HeaderFrame from "@/components/layout/HeaderFrame";
 import BrandMark from "@/components/layout/BrandMark";
-import { listGenres } from "@/lib/catalog";
+import { cachedListGenres } from "@/lib/catalog-cache";
 import { fieldClasses } from "@/components/ui/Input";
 import { cx } from "@/components/ui/cx";
 import { SearchIcon } from "@/components/ui/Icons";
 
 async function headerGenres() {
-  await connection();
-  const genres = await listGenres({ nonEmptyOnly: true });
+  const genres = await cachedListGenres(true);
   return genres.map(({ slug, name }) => ({ slug, name }));
 }
 

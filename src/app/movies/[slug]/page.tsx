@@ -2,10 +2,10 @@ import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getMovieBySlug, getRelatedMovies, type MovieDetail } from "@/lib/catalog";
+import type { MovieDetail } from "@/lib/catalog";
+import { cachedEpisodeContext, cachedMovieBySlug, cachedRelatedMovies } from "@/lib/catalog-cache";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getProgressMap, getResumePosition, isInWatchlist } from "@/lib/user";
-import { getEpisodeContext } from "@/lib/series/catalog";
 import { episodeLabel } from "@/lib/series/group";
 import EpisodeRail from "@/components/series/EpisodeRail";
 import EpisodeStrip from "@/components/series/EpisodeStrip";
@@ -31,7 +31,7 @@ import { CardGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 
 export async function generateMetadata({ params }: PageProps<"/movies/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const movie = await getMovieBySlug(slug);
+  const movie = await cachedMovieBySlug(slug);
   if (!movie) return { title: "Không tìm thấy phim" };
 
   const description =
@@ -63,10 +63,10 @@ export default function WatchPage({ params }: PageProps<"/movies/[slug]">) {
 
 async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"] }) {
   const { slug } = await params;
-  const movie = await getMovieBySlug(slug);
+  const movie = await cachedMovieBySlug(slug);
   if (!movie) notFound();
 
-  const [user, episode] = await Promise.all([getCurrentUser(), getEpisodeContext(movie)]);
+  const [user, episode] = await Promise.all([getCurrentUser(), cachedEpisodeContext(movie.id, movie.seriesId)]);
   const [startAt, inList, progress] = user
     ? await Promise.all([
         getResumePosition(user.id, movie.id),
@@ -235,7 +235,14 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
 const SIDEBAR_COUNT = 5;
 
 /** One related-movies query per request, shared by the sidebar and the grid (same movie object). */
-const relatedFor = cache((movie: MovieDetail) => getRelatedMovies(movie, 12));
+const relatedFor = cache((movie: MovieDetail) =>
+  cachedRelatedMovies(
+    movie.id,
+    movie.channelId,
+    movie.genres.map((g) => g.id),
+    12,
+  ),
+);
 
 /** "Up next": the best related movie as a big card, then a short compact list. */
 async function UpNext({ movie }: { movie: MovieDetail }) {

@@ -247,17 +247,18 @@ const ROW_SIZE = 18;
 const HOME_GENRE_ROWS = 4;
 
 export async function getHomeSections(): Promise<HomeSections> {
-  const totalMovies = await db.movie.count({ where: activeOnly });
-  if (totalMovies === 0) {
-    return { totalMovies, featured: null, featuredList: [], latest: [], popular: [], byGenre: [] };
-  }
-
-  const [featuredList, latest, popular, genres] = await Promise.all([
+  // Two round trips in all: everything that does not depend on another query runs together, then the genre rows.
+  // On an empty catalog the queries just return nothing, so the count does not need to gate them.
+  const [totalMovies, featuredList, latest, popular, genres] = await Promise.all([
+    db.movie.count({ where: activeOnly }),
     getFeaturedMovies(HERO_SLIDES),
     db.movie.findMany({ where: activeOnly, orderBy: buildMovieOrderBy("new"), take: ROW_SIZE, select: movieCardSelect }),
     db.movie.findMany({ where: activeOnly, orderBy: buildMovieOrderBy("popular"), take: ROW_SIZE, select: movieCardSelect }),
     listGenres({ nonEmptyOnly: true }),
   ]);
+  if (totalMovies === 0) {
+    return { totalMovies, featured: null, featuredList: [], latest: [], popular: [], byGenre: [] };
+  }
   const featured = featuredList[0] ?? null;
 
   const topGenres = [...genres].sort((a, b) => b.movieCount - a.movieCount).slice(0, HOME_GENRE_ROWS);
@@ -290,15 +291,14 @@ export function buildFeaturedQuery(n: number, withBackdrop: boolean) {
 
 /** Up to `n` hero movies: backdrop ones first, topped up with the most viewed others. */
 export async function getFeaturedMovies(n = HERO_SLIDES): Promise<FeaturedMovie[]> {
-  const withBackdrop = await db.movie.findMany(buildFeaturedQuery(n, true));
-  if (withBackdrop.length >= n) return withBackdrop;
+  // Both candidate lists in parallel (one round trip); the top-up list only matters when backdrops run short.
+  const [withBackdrop, mostViewed] = await Promise.all([
+    db.movie.findMany(buildFeaturedQuery(n, true)),
+    db.movie.findMany(buildFeaturedQuery(n, false)),
+  ]);
   const seen = new Set(withBackdrop.map((m) => m.id));
-  const rest = await db.movie.findMany({
-    ...buildFeaturedQuery(n, false),
-    where: { ...activeOnly, id: { notIn: [...seen] } },
-    take: n - withBackdrop.length,
-  });
-  return [...withBackdrop, ...rest];
+  const rest = mostViewed.filter((m) => !seen.has(m.id));
+  return [...withBackdrop, ...rest].slice(0, Math.max(withBackdrop.length, n));
 }
 
 const movieDetailInclude = {

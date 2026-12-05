@@ -3,6 +3,7 @@
 import { env } from "@/lib/env";
 import { checkCronAuth } from "@/lib/sync/cron-auth";
 import { DEMO_MODE_MESSAGE, checkMoviesHealth, isYoutubeConfigured } from "@/lib/sync";
+import { expireCatalog } from "@/lib/catalog-cache";
 
 export const maxDuration = 300;
 
@@ -15,6 +16,11 @@ export async function GET(request: Request) {
   }
   const raw = Number(new URL(request.url).searchParams.get("limit") ?? 200);
   const limit = Number.isFinite(raw) ? Math.min(Math.max(Math.trunc(raw), 1), 2000) : 200;
-  const result = await checkMoviesHealth(limit);
+  let result: Awaited<ReturnType<typeof checkMoviesHealth>>;
+  try {
+    result = await checkMoviesHealth(limit);
+  } finally {
+    expireCatalog(); // hidden/restored movies must leave/return to the cached pages
+  }
   return Response.json({ ok: !result.error, result });
 }

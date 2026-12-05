@@ -2,15 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  buildCatalogHref,
-  getGenreBySlug,
-  listGenreCovers,
-  listMovies,
-  listYears,
-  normalizeListParams,
-  SORT_OPTIONS,
-} from "@/lib/catalog";
+import { buildCatalogHref, normalizeListParams, SORT_OPTIONS } from "@/lib/catalog";
+import { cachedGenreBySlug, cachedGenreCovers, cachedListMovies, cachedYears } from "@/lib/catalog-cache";
 import CatalogFilters from "@/components/catalog/CatalogFilters";
 import MovieGrid from "@/components/catalog/MovieGrid";
 import MovieList from "@/components/catalog/MovieList";
@@ -23,7 +16,7 @@ import { CardGridSkeleton, Skeleton } from "@/components/ui/Skeleton";
 
 export async function generateMetadata({ params }: PageProps<"/genres/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const genre = await getGenreBySlug(slug);
+  const genre = await cachedGenreBySlug(slug);
   if (!genre) return { title: "Không tìm thấy thể loại" };
   return {
     title: `Phim ${genre.name}`,
@@ -50,13 +43,13 @@ export default function GenrePage({ params, searchParams }: PageProps<"/genres/[
 
 async function GenreCatalog({ params, searchParams }: Pick<PageProps<"/genres/[slug]">, "params" | "searchParams">) {
   const { slug } = await params;
-  const genre = await getGenreBySlug(slug);
+  const genre = await cachedGenreBySlug(slug);
   if (!genre) notFound();
 
   const raw = await searchParams;
   const view = parseView(raw.view);
   const filters = { ...normalizeListParams(raw), genre: genre.slug };
-  const [result, years, covers] = await Promise.all([listMovies(filters), listYears(), listGenreCovers()]);
+  const [result, years, covers] = await Promise.all([cachedListMovies(filters), cachedYears(), cachedGenreCovers()]);
   const basePath = `/genres/${genre.slug}`;
   const sortLabel = SORT_OPTIONS.find((o) => o.value === filters.sort)?.label;
   const href = (overrides: Parameters<typeof buildCatalogHref>[2], v = view) =>

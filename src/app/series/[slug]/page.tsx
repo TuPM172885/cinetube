@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { after } from "next/server";
-import { getSeriesBySlug } from "@/lib/series/catalog";
+import { after, connection } from "next/server";
+import { cachedSeriesBySlug } from "@/lib/catalog-cache";
 import { episodeLabel } from "@/lib/series/group";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getProgressMap } from "@/lib/user";
@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 export async function generateMetadata({ params }: PageProps<"/series/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const series = await getSeriesBySlug(slug);
+  const series = await cachedSeriesBySlug(slug);
   if (!series) return { title: "Không tìm thấy phim" };
   const description =
     truncate(series.description, 160) || `Xem ${series.title} đủ tập, đúng thứ tự — phim hoạt hình AI nhiều tập.`;
@@ -53,7 +53,7 @@ export default function SeriesPage({ params }: PageProps<"/series/[slug]">) {
 
 async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]">["params"] }) {
   const { slug } = await params;
-  const series = await getSeriesBySlug(slug);
+  const series = await cachedSeriesBySlug(slug);
   if (!series) notFound();
 
   const user = await getCurrentUser();
@@ -67,7 +67,9 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
   const touched = order.findLastIndex((v) => progress[v.id]);
   const resume =
     touched >= 0 ? (progress[order[touched].id]?.finished ? order[touched + 1] : order[touched]) ?? null : order[0] ?? null;
-  // The page is per-request already (session above), so reading the clock here is fine.
+  // The series itself is cached and a guest has no session query, so wait for the real request before reading
+  // the clock (otherwise prefetch prerendering reaches `new Date()`).
+  await connection();
   const schedule = series.status === SERIES_STATUS.ONGOING ? guessSchedule(series.videos, new Date()) : null;
   const art = series.posterUrl || order.at(-1)?.thumbnailUrl || series.videos[0]?.thumbnailUrl;
 

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { buildCatalogHref, listGenres, listMovies, listYears, normalizeListParams, SORT_OPTIONS } from "@/lib/catalog";
+import { buildCatalogHref, normalizeListParams, SORT_OPTIONS } from "@/lib/catalog";
+import { cachedListGenres, cachedListMovies, cachedYears } from "@/lib/catalog-cache";
 import CatalogFilters from "@/components/catalog/CatalogFilters";
 import MovieGrid from "@/components/catalog/MovieGrid";
 import MovieList from "@/components/catalog/MovieList";
@@ -34,7 +35,7 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/movies">["s
   const raw = await searchParams;
   const params = normalizeListParams(raw);
   const view = parseView(raw.view);
-  const [result, genres, years] = await Promise.all([listMovies(params), listGenres({ nonEmptyOnly: true }), listYears()]);
+  const [result, genres, years] = await Promise.all([cachedListMovies(params), cachedListGenres(true), cachedYears()]);
 
   const genreName = params.genre ? genres.find((g) => g.slug === params.genre)?.name : undefined;
   const sortLabel = SORT_OPTIONS.find((o) => o.value === params.sort)?.label;
