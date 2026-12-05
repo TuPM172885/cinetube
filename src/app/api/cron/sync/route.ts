@@ -3,6 +3,7 @@
 import { env } from "@/lib/env";
 import { checkCronAuth } from "@/lib/sync/cron-auth";
 import { DEMO_MODE_MESSAGE, enrichMovies, isYoutubeConfigured, syncAllSources } from "@/lib/sync";
+import { notifyNewEpisodes } from "@/lib/push";
 
 export const maxDuration = 300;
 
@@ -19,10 +20,12 @@ export async function GET(request: Request) {
   const fullScan = new URL(request.url).searchParams.get("full") === "1";
   const results = await syncAllSources({ fullScan });
   const enrich = await enrichMovies(50).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  const push = await notifyNewEpisodes().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
   return Response.json({
     ok: results.every((r) => !r.error),
     results,
     enrich,
+    push,
     tookMs: Date.now() - startedAt,
   });
 }

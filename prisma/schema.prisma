@@ -82,6 +82,8 @@ model Movie {
   seriesGuessBy  String?
   /// When the video became CONFIRMED (drives "Có tập mới" for followers).
   seriesConfirmedAt DateTime?
+  /// GĐ3: when followers were sent a web push for this episode (null = not yet).
+  pushNotifiedAt    DateTime?
   /// Set when an admin removed the video after a copyright complaint.
   takedownReason String?
 
@@ -135,6 +137,20 @@ model SeriesFollow {
   @@index([seriesId])
 }
 
+/// GĐ3: a browser's Web Push subscription (one user can have several devices).
+model PushEndpoint {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  lastSentAt DateTime?
+
+  @@index([userId])
+}
+
 model Genre {
   id     String  @id @default(cuid())
   slug   String  @unique
@@ -154,6 +170,7 @@ model User {
   watchlist    WatchlistItem[]
   progress     WatchProgress[]
   follows      SeriesFollow[]
+  pushEndpoints PushEndpoint[]
 }
 
 model Session {

@@ -9,6 +9,7 @@ import { MOVIE_STATUS } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { publishBlockReason } from "@/components/admin/movie-rules";
 import { sourceSettingsSchema } from "@/components/admin/source-settings";
+import { parseSourceLines } from "@/components/admin/bulk-sources";
 import type { SyncResult } from "@/lib/types";
 
 export type ActionResult = { ok: boolean; message: string } | null;
@@ -64,6 +65,48 @@ export async function addSourceAction(_prev: ActionResult, formData: FormData): 
   }
   revalidatePath("/", "layout");
   return { ok, message };
+}
+
+/** Per-line outcome of a bulk add (shown as a list under the form). */
+export type BulkAddResult = { ok: boolean; message: string; lines: { input: string; ok: boolean; message: string }[] } | null;
+
+/**
+ * Add many sources at once (one URL / @handle / id per line), all with the same settings. Sources are
+ * only created, not synced: syncing dozens of channels does not fit in one request — use each source's "Đồng bộ ngay"
+ * or wait for the hourly RSS check / daily sync.
+ */
+export async function bulkAddSourcesAction(_prev: BulkAddResult, formData: FormData): Promise<BulkAddResult> {
+  await requireAdmin();
+  const { lines, dropped } = parseSourceLines(String(formData.get("inputs") ?? "").slice(0, 20_000));
+  if (lines.length === 0) return { ok: false, message: "Nhập ít nhất một kênh hoặc playlist (mỗi dòng một nguồn).", lines: [] };
+  const settings = sourceSettingsSchema.safeParse(Object.fromEntries(formData));
+  if (!settings.success) {
+    return { ok: false, message: settings.error.issues[0]?.message ?? "Cài đặt nguồn không hợp lệ.", lines: [] };
+  }
+
+  const results: NonNullable<BulkAddResult>["lines"] = [];
+  for (const input of lines) {
+    try {
+      const source = await addSource(input, settings.data);
+      results.push({ input, ok: true, message: `Đã thêm “${source.title}”` });
+    } catch (e) {
+      const message = errorMessage(e);
+      results.push({ input, ok: false, message });
+      if (/quota/i.test(message)) break; // no point trying the rest today
+    }
+  }
+  const added = results.filter((r) => r.ok).length;
+  if (added > 0) revalidatePath("/", "layout");
+  const skipped = lines.length - results.length;
+  return {
+    ok: added > 0,
+    message:
+      `Đã thêm ${added}/${lines.length} nguồn.` +
+      (skipped ? ` Dừng sớm, còn ${skipped} dòng chưa xử lý.` : "") +
+      (dropped ? ` Bỏ qua ${dropped} dòng vượt giới hạn.` : "") +
+      (added ? " Bấm “Đồng bộ ngay” ở từng nguồn để lấy hết video, hoặc chờ lần đồng bộ hằng ngày." : ""),
+    lines: results,
+  };
 }
 
 export async function syncSourceAction(sourceId: string): Promise<ActionResult> {

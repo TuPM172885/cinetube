@@ -10,6 +10,18 @@ const nextConfig: NextConfig = {
     ],
   },
   partialPrefetching: true,
+  async headers() {
+    // The push service worker must never be served stale, and only controls this origin.
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

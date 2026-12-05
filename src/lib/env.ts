@@ -17,6 +17,14 @@ const schema = z.object({
   SITE_URL: z.string().url().default("http://localhost:3000"),
   /** Where copyright owners send takedown requests (shown on /ban-quyen). Empty = only the generic notice. */
   CONTACT_EMAIL: z.union([z.literal(""), z.string().email()]).optional().default(""),
+  /** Web push (GĐ3) VAPID key pair from `npm run push:keys`. Both empty = notifications off. */
+  VAPID_PUBLIC_KEY: z.string().trim().optional().default(""),
+  VAPID_PRIVATE_KEY: z.string().trim().optional().default(""),
+  /** Contact for push services: "mailto:…" or an https URL. Empty = mailto:CONTACT_EMAIL, else SITE_URL. */
+  VAPID_SUBJECT: z
+    .union([z.literal(""), z.string().trim().regex(/^(mailto:|https:\/\/)/, { error: "VAPID_SUBJECT phải bắt đầu bằng mailto: hoặc https://" })])
+    .optional()
+    .default(""),
 });
 
 export const env = schema.parse(process.env);

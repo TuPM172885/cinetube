@@ -140,6 +140,8 @@ Phase 3 (phim AI nhiều tập, chi tiết ở [aidd_docs/PLAN-ai-series.md](aid
   `REJECTED` = loại), `takedownReason`.
 - GĐ2: `Movie.seriesGuessBy` (`ALIAS` | `AI`, cách đoán bộ), `Movie.seriesConfirmedAt` (lúc tập được công khai);
   `SeriesFollow(userId, seriesId, lastSeenAt)` cho "Theo dõi" và nhãn "N tập mới".
+- GĐ3: `PushEndpoint(userId, endpoint, p256dh, auth)` (mỗi thiết bị bật thông báo, tối đa 10/người) và
+  `Movie.pushNotifiedAt` (đã gửi web push cho tập này).
 - Danh mục phim lẻ chỉ lấy `videoKind = MOVIE`. Tập phim AI chỉ công khai khi `status = ACTIVE`,
   `seriesMatch = CONFIRMED` và bộ phim không bị gỡ (`watchableOnly` trong `src/lib/catalog.ts`).
 
@@ -225,6 +227,16 @@ Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5
   nhập video chưa có. Không đổi `lastSyncedAt`; đồng bộ đầy đủ hằng ngày vẫn chạy.
 - **Theo dõi bộ** (`SeriesFollow`, `/api/follow`, `src/lib/series/follow.ts`): hàng "Bộ bạn đang theo dõi" ở trang chủ,
   nhãn "N tập mới" = tập có `seriesConfirmedAt` sau `lastSeenAt`; mở trang bộ thì đặt lại `lastSeenAt`.
+- **Thông báo web push** (GĐ3, `src/lib/push/**`, `public/sw.js`, `/api/push`): người dùng bật trên từng thiết bị
+  (nút cạnh "Theo dõi" ở trang bộ, hoặc `/me/following`). Sau `/api/cron/rss` và `/api/cron/sync`, `notifyNewEpisodes`
+  lấy các tập công khai chưa báo (`Movie.pushNotifiedAt` null), đánh dấu trước rồi gửi **một thông báo mỗi bộ** cho mọi
+  thiết bị của người theo dõi; chỉ báo tập đăng trong 3 ngày (duyệt lô tập cũ không gây spam). Endpoint chỉ được là
+  dịch vụ push của trình duyệt (FCM, Mozilla, Apple, WNS), endpoint hết hạn (404/410) tự bị xóa. Cần `VAPID_*`.
+- **Lịch ra tập** (GĐ3, `src/lib/series/schedule.ts`): từ ngày đăng đầu tiên của mỗi tập trong 60 ngày gần nhất, đoán
+  "Hằng ngày" / "Thứ 3, Thứ 6 hằng tuần" / "Khoảng N ngày một lần", giờ thường đăng và ngày dự kiến tập sau (giờ Việt
+  Nam). Hiện ở trang bộ đang ra; im lặng quá lâu thì không hiện.
+- **Thêm nguồn hàng loạt** (GĐ3, `/admin/sources` → "Thêm nhiều nguồn cùng lúc"): tối đa 30 dòng, dùng chung cài đặt,
+  chỉ tạo nguồn (không đồng bộ ngay), báo kết quả từng dòng.
 
 - Tạo/sửa bộ phim hoặc đổi kiểu đánh số của nguồn sẽ chạy lại `reparseUnreviewed` (chỉ video AUTO/chưa duyệt).
 - `groupEpisodes` (src/lib/series/group.ts) gom theo (mùa, tập): bản chính = nhiều lượt xem nhất, các bản khác
@@ -271,6 +283,8 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `GET /api/cron/health` | Kiểm tra sức khỏe video | `Authorization: Bearer $CRON_SECRET` |
 | `GET /api/cron/rss` | Đọc RSS mọi nguồn, nhập video mới (mỗi giờ qua GitHub Actions) | `Authorization: Bearer $CRON_SECRET` |
 | `POST/DELETE /api/follow` | Theo dõi / bỏ theo dõi bộ phim `{seriesId}` | Đăng nhập |
+| `POST/DELETE /api/push` | Lưu / xóa đăng ký web push của thiết bị (`PushSubscription.toJSON()`) | Đăng nhập |
+| `npm run push:keys` | Tạo cặp khóa VAPID cho web push | Chạy một lần |
 | `npm run sync [-- --health / --enrich]` | CLI tương đương cron | Chạy local |
 | `/sitemap.xml`, `/robots.txt` | SEO, dựa trên `SITE_URL` | — |
 
@@ -286,6 +300,8 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `TMDB_API_KEY` | | | Poster, thể loại, điểm |
 | `ANTHROPIC_API_KEY` | | | Tóm tắt AI tiếng Việt; Claude Haiku gợi ý bộ cho video phim AI chưa khớp |
 | `CONTACT_EMAIL` | | trống | Email nhận khiếu nại bản quyền, hiện ở `/ban-quyen` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | trống = tắt | Khóa web push (`npm run push:keys`); đổi khóa làm mất mọi đăng ký cũ |
+| `VAPID_SUBJECT` | | `mailto:CONTACT_EMAIL` | Liên hệ cho dịch vụ push: `mailto:` hoặc `https://` |
 | `MIN_MOVIE_DURATION_MIN` | | 40 | Bỏ qua video ngắn hơn (trailer, clip) |
 | `APP_REGION` | | VN | Quốc gia dùng để kiểm tra chặn vùng |
 | `CRON_SECRET` | | trống = tắt | Secret cho `/api/cron/*` |
