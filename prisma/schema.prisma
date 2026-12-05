@@ -1,0 +1,139 @@
+// CineTube data model. SQLite for local dev (DATABASE_URL in .env).
+// String "enums" are used instead of Prisma enums for SQLite portability;
+// allowed values live in src/lib/constants.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A whitelisted YouTube source (an official channel or playlist) that the sync job reads.
+model Source {
+  id           String    @id @default(cuid())
+  type         String // SOURCE_TYPE: CHANNEL | PLAYLIST
+  youtubeId    String    @unique // channelId (UC...) or playlistId (PL...)
+  title        String
+  thumbnailUrl String?
+  /// For CHANNEL sources: the channel's "uploads" playlist id, resolved on first sync.
+  uploadsPlaylistId String?
+  enabled      Boolean   @default(true)
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  movies       Movie[]
+  syncLogs     SyncLog[]
+}
+
+model Movie {
+  id            String    @id @default(cuid())
+  youtubeId     String    @unique
+  slug          String    @unique
+  title         String
+  description   String    @default("")
+  thumbnailUrl  String
+  durationSec   Int
+  publishedAt   DateTime
+  channelId     String
+  channelTitle  String
+  viewCount     Int       @default(0)
+  embeddable    Boolean   @default(true)
+  /// JSON array of ISO country codes where the video is blocked, e.g. ["DE","US"].
+  blockedRegions String   @default("[]")
+  /// MOVIE_STATUS: ACTIVE | HIDDEN | REMOVED
+  status        String    @default("ACTIVE")
+  /// True when an admin hid the movie by hand: sync/health checks must never auto-restore it.
+  hiddenByAdmin Boolean   @default(false)
+
+  // Enrichment (TMDB / AI). All optional.
+  tmdbId        Int?
+  posterUrl     String?
+  backdropUrl   String?
+  overview      String?
+  releaseYear   Int?
+  country       String?
+  rating        Float?
+  aiSummary     String?
+
+  sourceId      String?
+  source        Source?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  genres        Genre[]
+  watchlist     WatchlistItem[]
+  progress      WatchProgress[]
+
+  lastCheckedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([status, viewCount])
+}
+
+model Genre {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  movies Movie[]
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  /// ROLE: USER | ADMIN
+  role         String          @default("USER")
+  createdAt    DateTime        @default(now())
+  sessions     Session[]
+  watchlist    WatchlistItem[]
+  progress     WatchProgress[]
+}
+
+model Session {
+  id        String   @id // random token (stored hashed is not required for local MVP; see auth module)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model WatchlistItem {
+  userId    String
+  movieId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, movieId])
+}
+
+model WatchProgress {
+  userId      String
+  movieId     String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie       Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  positionSec Int
+  durationSec Int
+  updatedAt   DateTime @updatedAt
+
+  @@id([userId, movieId])
+  @@index([userId, updatedAt])
+}
+
+model SyncLog {
+  id         String    @id @default(cuid())
+  sourceId   String?
+  source     Source?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  /// SYNC_KIND: SOURCE | HEALTH_CHECK | ENRICH
+  kind       String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  added      Int       @default(0)
+  updated    Int       @default(0)
+  hidden     Int       @default(0)
+  error      String?
+}

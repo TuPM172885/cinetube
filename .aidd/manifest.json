@@ -1,0 +1,102 @@
+{
+  "version": 9,
+  "tools": {
+    "claude": {
+      "toolId": "claude",
+      "version": "5.9.0",
+      "files": [
+        {
+          "relativePath": ".claude/settings.json",
+          "hash": "073f5d435000db2d150be14484b3f80b"
+        }
+      ],
+      "mergeFiles": [],
+      "plugins": [
+        {
+          "name": "aidd-context",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-context",
+            "ref": "v5.15.0"
+          },
+          "version": "2.13.0",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        },
+        {
+          "name": "aidd-dev",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-dev",
+            "ref": "v5.15.0"
+          },
+          "version": "2.10.0",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        },
+        {
+          "name": "aidd-vcs",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-vcs",
+            "ref": "v5.15.0"
+          },
+          "version": "2.6.0",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        },
+        {
+          "name": "aidd-pm",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-pm",
+            "ref": "v5.15.0"
+          },
+          "version": "2.8.0",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        },
+        {
+          "name": "aidd-orchestrator",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-orchestrator",
+            "ref": "v5.15.0"
+          },
+          "version": "2.5.1",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        },
+        {
+          "name": "aidd-refine",
+          "source": {
+            "kind": "git-subdir",
+            "url": "https://github.com/ai-driven-dev/framework.git",
+            "path": "plugins/aidd-refine",
+            "ref": "v5.15.0"
+          },
+          "version": "3.4.0",
+          "strict": true,
+          "files": {},
+          "scope": "project",
+          "marketplace": "aidd-framework"
+        }
+      ]
+    }
+  }
+}

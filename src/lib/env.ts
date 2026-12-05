@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+// Server-only configuration. Optional keys let the app run in demo mode
+// (seeded data, no YouTube/TMDB/AI calls) when they are absent.
+const schema = z.object({
+  DATABASE_URL: z.string().min(1),
+  YOUTUBE_API_KEY: z.string().optional().default(""),
+  TMDB_API_KEY: z.string().optional().default(""),
+  ANTHROPIC_API_KEY: z.string().optional().default(""),
+  /** Videos shorter than this are skipped by the sync (trailers, clips). */
+  MIN_MOVIE_DURATION_MIN: z.coerce.number().int().nonnegative().default(40),
+  /** Country used for region-block checks, ISO 3166-1 alpha-2. */
+  APP_REGION: z.string().length(2).default("VN"),
+  /** Shared secret for /api/cron/* (>= 16 chars, not a placeholder; empty = cron disabled). Admins: `npm run admin:promote`. */
+  CRON_SECRET: z.string().optional().default(""),
+  /** Public base URL, used for canonical links, Open Graph images, sitemap.xml and robots.txt. */
+  SITE_URL: z.string().url().default("http://localhost:3000"),
+});
+
+export const env = schema.parse(process.env);
