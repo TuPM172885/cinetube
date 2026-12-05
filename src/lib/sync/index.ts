@@ -25,9 +25,13 @@ import { deriveEpisodeFields, type EpisodeFields } from "@/lib/series/assign";
 import { parseAliases, type SeriesCandidate } from "@/lib/series/parse";
 import { aiGuessUnmatched, autoConfirmSeries } from "@/lib/series/auto";
 import {
+  forEachLimited,
   PLAYLIST_HARD_CAP,
   planVideoFetch,
+  remainingMessage,
+  SYNC_TIME_BUDGET_MS,
   truncationWarning,
+  WRITE_CONCURRENCY,
   uniqueViolationTarget,
   uploadsCutoff,
   uploadsPageIsSettled,
@@ -36,7 +40,7 @@ import {
 export { STANDARD_GENRES } from "./genres";
 
 export const DEMO_MODE_MESSAGE =
-  "Chưa cấu hình YOUTUBE_API_KEY — đang ở chế độ demo (chỉ dùng dữ liệu seed). Thêm key vào .env để đồng bộ từ YouTube.";
+  "ChÆ°a cáº¥u hÃ¬nh YOUTUBE_API_KEY â€” Ä‘ang á»Ÿ cháº¿ Ä‘á»™ demo (chá»‰ dÃ¹ng dá»¯ liá»‡u seed). ThÃªm key vÃ o .env Ä‘á»ƒ Ä‘á»“ng bá»™ tá»« YouTube.";
 
 /** Hard cap on playlist items scanned per source per sync (ids: 1 quota unit / 50; details only for new ids). */
 export const DEFAULT_MAX_VIDEOS_PER_SOURCE = PLAYLIST_HARD_CAP;
@@ -99,7 +103,7 @@ export async function addSource(input: string, settings: SourceSettings = {}): P
     if (parsed.kind === "playlist") {
       await assertNotExists(parsed.playlistId);
       const pl = await yt.getPlaylist(parsed.playlistId);
-      if (!pl?.snippet) throw new Error(`Không tìm thấy playlist ${parsed.playlistId} (playlist bị xóa hoặc đang ở chế độ riêng tư).`);
+      if (!pl?.snippet) throw new Error(`KhÃ´ng tÃ¬m tháº¥y playlist ${parsed.playlistId} (playlist bá»‹ xÃ³a hoáº·c Ä‘ang á»Ÿ cháº¿ Ä‘á»™ riÃªng tÆ°).`);
       return await db.source.create({
         data: {
           ...settings,
@@ -114,7 +118,7 @@ export async function addSource(input: string, settings: SourceSettings = {}): P
     let channelId: string | undefined;
     if (parsed.kind === "video") {
       const [video] = await yt.getVideos([parsed.videoId]);
-      if (!video?.snippet) throw new Error(`Không tìm thấy video ${parsed.videoId}.`);
+      if (!video?.snippet) throw new Error(`KhÃ´ng tÃ¬m tháº¥y video ${parsed.videoId}.`);
       channelId = video.snippet.channelId;
     }
     const lookup =
@@ -123,7 +127,7 @@ export async function addSource(input: string, settings: SourceSettings = {}): P
       : parsed.kind === "username" ? { username: parsed.username }
       : { id: channelId! };
     const ch = await yt.getChannel(lookup);
-    if (!ch?.snippet) throw new Error(`Không tìm thấy kênh YouTube "${input.trim()}".`);
+    if (!ch?.snippet) throw new Error(`KhÃ´ng tÃ¬m tháº¥y kÃªnh YouTube "${input.trim()}".`);
     await assertNotExists(ch.id);
     return await db.source.create({
       data: {
@@ -136,14 +140,14 @@ export async function addSource(input: string, settings: SourceSettings = {}): P
       },
     });
   } catch (e) {
-    if (isUniqueViolation(e)) throw new Error("Nguồn này đã có trong danh sách.");
+    if (isUniqueViolation(e)) throw new Error("Nguá»“n nÃ y Ä‘Ã£ cÃ³ trong danh sÃ¡ch.");
     throw e;
   }
 }
 
 async function assertNotExists(youtubeId: string) {
   const existing = await db.source.findUnique({ where: { youtubeId } });
-  if (existing) throw new Error(`Nguồn này đã có trong danh sách ("${existing.title}").`);
+  if (existing) throw new Error(`Nguá»“n nÃ y Ä‘Ã£ cÃ³ trong danh sÃ¡ch ("${existing.title}").`);
 }
 
 function isUniqueViolation(e: unknown): boolean {
@@ -159,6 +163,8 @@ export type SyncSourceOptions = {
   maxVideos?: number;
   /** Channels: disable the newest-first early stop and scan the whole uploads playlist. */
   fullScan?: boolean;
+  /** Stop starting new writes after this long (default SYNC_TIME_BUDGET_MS); the rest waits for the next run. */
+  timeBudgetMs?: number;
 };
 
 /**
@@ -168,8 +174,10 @@ export type SyncSourceOptions = {
  */
 export async function syncSource(sourceId: string, options: SyncSourceOptions = {}): Promise<SyncResult> {
   const source = await db.source.findUnique({ where: { id: sourceId } });
-  if (!source) throw new Error(`Không tìm thấy nguồn ${sourceId}.`);
+  if (!source) throw new Error(`KhÃ´ng tÃ¬m tháº¥y nguá»“n ${sourceId}.`);
 
+  const startedAt = Date.now();
+  const timeBudget = options.timeBudgetMs ?? SYNC_TIME_BUDGET_MS;
   const result = emptyResult(source.id);
   const log = await db.syncLog.create({ data: { kind: SYNC_KIND.SOURCE, sourceId: source.id } });
 
@@ -188,10 +196,16 @@ export async function syncSource(sourceId: string, options: SyncSourceOptions = 
     });
     const known = await storedYoutubeIds(scan.ids);
     const plan = planVideoFetch(scan.ids, known);
+    // New ids first, so a run cut short by the time budget spends it on imports, not refreshes.
     const videos = await yt.getVideos([...plan.newIds, ...plan.refreshIds]);
-    const counts = await upsertVideos(videos, source.id);
+    const { deferred, ...counts } = await upsertVideos(videos, source.id, { deadline: startedAt + timeBudget });
     Object.assign(result, counts);
-    if (scan.truncated) {
+    if (deferred > 0) {
+      // Not complete: keep lastSyncedAt so the next run scans the whole list again and imports the rest.
+      result.remaining = deferred;
+      result.error = remainingMessage(counts.added, deferred);
+      console.warn(`[sync] source ${source.id}: time budget reached, ${deferred} videos deferred.`);
+    } else if (scan.truncated) {
       result.error = truncationWarning(cap);
       console.warn(`[sync] source ${source.id}: ${result.error}`);
     } else {
@@ -215,7 +229,7 @@ async function resolvePlaylistId(yt: YouTubeClient, source: Source): Promise<str
   if (source.uploadsPlaylistId) return source.uploadsPlaylistId;
   const ch = await yt.getChannel({ id: source.youtubeId });
   const uploads = ch?.contentDetails?.relatedPlaylists?.uploads;
-  if (!uploads) throw new Error(`Không tìm thấy kênh ${source.youtubeId} hoặc kênh không có video tải lên.`);
+  if (!uploads) throw new Error(`KhÃ´ng tÃ¬m tháº¥y kÃªnh ${source.youtubeId} hoáº·c kÃªnh khÃ´ng cÃ³ video táº£i lÃªn.`);
   await db.source.update({
     where: { id: source.id },
     data: { uploadsPlaylistId: uploads, ...(ch?.snippet?.title ? { title: ch.snippet.title } : {}) },
@@ -227,8 +241,8 @@ async function resolvePlaylistId(yt: YouTubeClient, source: Source): Promise<str
  * Upsert a batch of YouTube videos. New videos must pass every catalog rule; already stored ones get
  * their stats/flags refreshed and are hidden or restored according to `decideHealth`.
  */
-export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
-  const counts = { added: 0, updated: 0, hidden: 0, skipped: 0 };
+export async function upsertVideos(videos: YtVideo[], sourceId: string | null, run: { deadline?: number } = {}) {
+  const counts = { added: 0, updated: 0, hidden: 0, skipped: 0, deferred: 0 };
   if (videos.length === 0) return counts;
   const source = sourceId
     ? await db.source.findUnique({ where: { id: sourceId }, select: { kind: true, minDurationSec: true, numberingStyle: true } })
@@ -243,53 +257,60 @@ export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
   const byYoutubeId = new Map(existing.map((m) => [m.youtubeId, m]));
   const newEpisodeIds: string[] = [];
 
-  for (const video of videos) {
-    const verdict = evaluateVideo(video, opts);
-    let stored = byYoutubeId.get(video.id);
+  // A few writes in flight at once (DB round trips dominate); stop starting new ones past the deadline.
+  const { notStarted } = await forEachLimited(
+    videos,
+    WRITE_CONCURRENCY,
+    async (video) => {
+      const verdict = evaluateVideo(video, opts);
+      let stored = byYoutubeId.get(video.id);
 
-    if (!stored) {
-      if (!verdict.ok) {
-        counts.skipped++;
-        continue;
-      }
-      const episode = isAiSeries
-        ? deriveEpisodeFields(verdict.fields.title, { style: source?.numberingStyle, channelTitle: verdict.fields.channelTitle, candidates })
-        : null;
-      const created = await createMovie(verdict.fields, sourceId, episode);
-      if (created.ok) {
-        counts.added++;
-        if (episode) newEpisodeIds.push(created.id);
-        continue;
-      }
-      // A concurrent sync stored this video first: refresh that row instead.
-      stored = created.existing ?? undefined;
       if (!stored) {
-        counts.skipped++;
-        continue;
+        if (!verdict.ok) {
+          counts.skipped++;
+          return;
+        }
+        const episode = isAiSeries
+          ? deriveEpisodeFields(verdict.fields.title, { style: source?.numberingStyle, channelTitle: verdict.fields.channelTitle, candidates })
+          : null;
+        const created = await createMovie(verdict.fields, sourceId, episode);
+        if (created.ok) {
+          counts.added++;
+          if (episode) newEpisodeIds.push(created.id);
+          return;
+        }
+        // A concurrent sync stored this video first: refresh that row instead.
+        stored = created.existing ?? undefined;
+        if (!stored) {
+          counts.skipped++;
+          return;
+        }
       }
-    }
 
-    const decision = decideHealth(stored, verdict, opts.region);
-    const f = verdict.fields;
-    await db.movie.update({
-      where: { id: stored.id },
-      data: {
-        ...(f ? refreshableFields(f) : {}),
-        status: decision.status,
-        embeddable: decision.embeddable,
-        blockedRegions: decision.blockedRegions,
-        lastCheckedAt: new Date(),
-      },
-    });
-    if (decision.change === "hidden") counts.hidden++;
-    else counts.updated++;
-  }
+      const decision = decideHealth(stored, verdict, opts.region);
+      const f = verdict.fields;
+      await db.movie.update({
+        where: { id: stored.id },
+        data: {
+          ...(f ? refreshableFields(f) : {}),
+          status: decision.status,
+          embeddable: decision.embeddable,
+          blockedRegions: decision.blockedRegions,
+          lastCheckedAt: new Date(),
+        },
+      });
+      if (decision.change === "hidden") counts.hidden++;
+      else counts.updated++;
+    },
+    () => run.deadline !== undefined && Date.now() > run.deadline,
+  );
+  counts.deferred = notStarted;
   if (newEpisodeIds.length > 0) await assignNewEpisodes(newEpisodeIds, candidates);
   return counts;
 }
 
 /**
- * GĐ2 for newly added AI-series videos: let Claude Haiku suggest a series for those the alias match
+ * GÄ2 for newly added AI-series videos: let Claude Haiku suggest a series for those the alias match
  * missed, then publish the alias-matched episodes that continue a confirmed run. Never fails a sync.
  */
 async function assignNewEpisodes(movieIds: string[], candidates: SeriesCandidate[]) {
@@ -349,7 +370,7 @@ type CreateOutcome = { ok: true; id: string } | { ok: false; existing: StoredMov
 
 /**
  * Insert a new movie. Unique-constraint races are resolved by inspecting the P2002 target:
- * slug → retry once with a slug embedding the (unique) video id; youtubeId → another sync stored the
+ * slug â†’ retry once with a slug embedding the (unique) video id; youtubeId â†’ another sync stored the
  * video first, return that row so the caller updates it. Never throws for P2002, so a batch is never aborted.
  */
 async function createMovie(f: VideoFields, sourceId: string | null, episode: EpisodeFields | null = null): Promise<CreateOutcome> {
@@ -403,7 +424,7 @@ export async function syncAllSources(options: Pick<SyncSourceOptions, "fullScan"
 }
 
 // ---------------------------------------------------------------------------------------------
-// GĐ2 RSS check (hourly)
+// GÄ2 RSS check (hourly)
 // ---------------------------------------------------------------------------------------------
 
 export type RssCheckResult = { sources: number; newIds: number; added: number; skipped: number; errors: string[] };
@@ -521,7 +542,7 @@ export async function seriesCandidates(): Promise<SeriesCandidate[]> {
   return rows.map((r) => ({ id: r.id, title: r.title, aliases: parseAliases(r.aliases) }));
 }
 
-/** tmdbId value meaning "looked up on TMDB, no match" — prevents re-searching the same title forever. */
+/** tmdbId value meaning "looked up on TMDB, no match" â€” prevents re-searching the same title forever. */
 export const TMDB_NO_MATCH = 0;
 
 /** Fill TMDB metadata and AI summaries for movies missing them. Silently does nothing without keys. */
@@ -572,7 +593,7 @@ export async function enrichMovies(limit = 50): Promise<SyncResult> {
         touched.add(m.id);
       } catch (e) {
         errors.push(`TMDB: ${errorMessage(e)}`);
-        if (/không hợp lệ|429/.test(errorMessage(e))) break; // bad key / rate limited: stop this pass
+        if (/khÃ´ng há»£p lá»‡|429/.test(errorMessage(e))) break; // bad key / rate limited: stop this pass
       }
     }
   }
@@ -595,7 +616,7 @@ export async function enrichMovies(limit = 50): Promise<SyncResult> {
         touched.add(m.id);
       } catch (e) {
         errors.push(`AI: ${errorMessage(e)}`);
-        if (/không hợp lệ|429/.test(errorMessage(e))) break;
+        if (/khÃ´ng há»£p lá»‡|429/.test(errorMessage(e))) break;
       }
     }
   }

@@ -22,6 +22,8 @@ function errorMessage(e: unknown): string {
 }
 
 function describeSync(r: SyncResult): ActionResult {
+  // Partial run (time budget): not a failure, the admin just needs to run it again.
+  if (r.remaining) return { ok: true, message: r.error ?? `Còn ${r.remaining} video — bấm “Đồng bộ ngay” lần nữa.` };
   if (r.error) return { ok: false, message: `Đồng bộ lỗi: ${r.error}` };
   return {
     ok: true,

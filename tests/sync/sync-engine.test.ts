@@ -175,6 +175,20 @@ describe("syncSource — large playlists", () => {
     expect(PLAYLIST_HARD_CAP).toBe(20000);
   });
 
+  it("stops writing at the time budget and reports what is left for the next run", async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => vid(i));
+    mockYouTube(ids);
+    const r = await syncSource("src1", { timeBudgetMs: -1 }); // already past the deadline
+    expect(r.added).toBe(0);
+    expect(r.remaining).toBe(40);
+    expect(r.error).toMatch(/còn 40 video/);
+
+    const again = await syncSource("src1"); // next run imports everything
+    expect(again.added).toBe(40);
+    expect(again.remaining).toBeUndefined();
+    expect(again.error).toBeUndefined();
+  });
+
   it("uploads playlists stop early once a page has nothing new, but keep every new item", async () => {
     state.source = { id: "src1", type: "CHANNEL", youtubeId: "UC1", uploadsPlaylistId: "UU1", lastSyncedAt: new Date("2024-06-01") };
     const ids = Array.from({ length: 200 }, (_, i) => vid(i)); // newest first
