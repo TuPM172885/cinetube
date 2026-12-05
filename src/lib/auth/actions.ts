@@ -27,7 +27,7 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   }
   const { email, password } = parsed.data;
 
-  if (isLoginLocked(email)) {
+  if (await isLoginLocked(email)) {
     return { error: "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút.", values: { email } };
   }
 
@@ -35,11 +35,11 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   // Always run scrypt so response time doesn't reveal whether the email exists.
   const ok = verifyPassword(password, user?.passwordHash ?? getDummyHash()) && !!user;
   if (!ok || !user) {
-    recordLoginFailure(email);
+    await recordLoginFailure(email);
     return { error: GENERIC_LOGIN_ERROR, values: { email } };
   }
 
-  clearLoginFailures(email);
+  await clearLoginFailures(email);
   await createSession(user.id);
   revalidatePath("/", "layout");
   redirect(next);

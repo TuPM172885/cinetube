@@ -10,6 +10,7 @@ import SubmitButton from "@/components/admin/SubmitButton";
 import { Input } from "@/components/ui/Input";
 import { toggleSourceAction } from "../actions";
 import AddSourceForm from "@/components/admin/AddSourceForm";
+import BulkAddSourcesForm from "@/components/admin/BulkAddSourcesForm";
 import SyncButton from "@/components/admin/SyncButton";
 import { Card, TableSkeleton, formatDateTime } from "@/components/admin/ui";
 
@@ -43,6 +44,14 @@ async function Sources() {
     <div className="space-y-6">
       <Card title="Thêm nguồn">
         <AddSourceForm />
+        <details className="mt-5 border-t border-line pt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-foreground hover:text-accent">
+            Thêm nhiều nguồn cùng lúc
+          </summary>
+          <div className="mt-3">
+            <BulkAddSourcesForm />
+          </div>
+        </details>
       </Card>
 
       <Card title={`Danh sách nguồn (${sources.length})`}>

@@ -10,6 +10,8 @@ import { getProgressMap } from "@/lib/user";
 import { truncate } from "@/lib/format";
 import { SERIES_STATUS } from "@/lib/constants";
 import { isFollowing, markSeriesSeen } from "@/lib/series/follow";
+import { vapidPublicKey } from "@/lib/push";
+import { formatNextRelease, guessSchedule } from "@/lib/series/schedule";
 import EpisodeList from "@/components/series/EpisodeList";
 import FollowButton from "@/components/series/FollowButton";
 import MovieImage from "@/components/catalog/MovieImage";
@@ -65,6 +67,8 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
   const touched = order.findLastIndex((v) => progress[v.id]);
   const resume =
     touched >= 0 ? (progress[order[touched].id]?.finished ? order[touched + 1] : order[touched]) ?? null : order[0] ?? null;
+  // The page is per-request already (session above), so reading the clock here is fine.
+  const schedule = series.status === SERIES_STATUS.ONGOING ? guessSchedule(series.videos, new Date()) : null;
   const art = series.posterUrl || order.at(-1)?.thumbnailUrl || series.videos[0]?.thumbnailUrl;
 
   return (
@@ -92,6 +96,19 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
               {order.length} phần xem theo thứ tự
               {series.grouped.compilations.length > 0 ? ` · ${series.grouped.compilations.length} bản gộp` : ""}
             </p>
+            {schedule ? (
+              <p className="text-sm text-muted">
+                <span className="font-semibold text-foreground">Lịch ra tập (ước tính):</span> {schedule.rhythm}
+                {schedule.hour !== null ? `, khoảng ${schedule.hour}h` : ""}
+                {schedule.perRelease > 1 ? `, mỗi lần ${schedule.perRelease} tập` : ""}
+                {schedule.next ? (
+                  <>
+                    {" · "}
+                    {schedule.overdue ? "Tập tiếp theo có thể ra bất cứ lúc nào" : `Tập tiếp theo: ${formatNextRelease(schedule.next, schedule.hour)}`}
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {series.description ? <p className="prose-read whitespace-pre-line">{series.description}</p> : null}
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
               {resume ? (
@@ -107,7 +124,12 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
                   ) : null}
                 </>
               ) : null}
-              <FollowButton seriesId={series.id} initialFollowing={following} loggedIn={Boolean(user)} />
+              <FollowButton
+                seriesId={series.id}
+                initialFollowing={following}
+                loggedIn={Boolean(user)}
+                vapidPublicKey={vapidPublicKey()}
+              />
               {resume ? (
                 <ButtonLink href="#chon-tap" size="lg" variant="ghost">
                   Chọn tập

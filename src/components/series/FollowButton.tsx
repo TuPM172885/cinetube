@@ -5,15 +5,19 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { BellIcon, CheckIcon } from "@/components/ui/Icons";
+import PushToggle from "@/components/push/PushToggle";
 
 export default function FollowButton({
   seriesId,
   initialFollowing,
   loggedIn,
+  vapidPublicKey = "",
 }: {
   seriesId: string;
   initialFollowing: boolean;
   loggedIn: boolean;
+  /** When set, a "Bật thông báo tập mới" button appears next to it while following. */
+  vapidPublicKey?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -58,21 +62,24 @@ export default function FollowButton({
   }
 
   return (
-    <Button
-      onClick={toggle}
-      disabled={pending}
-      aria-pressed={following}
-      size="lg"
-      variant={following ? "outline" : "secondary"}
-      icon={
-        following ? (
-          <CheckIcon width={18} height={18} className="animate-scale-in text-success" />
-        ) : (
-          <BellIcon width={18} height={18} />
-        )
-      }
-    >
-      {following ? "Đang theo dõi" : "Theo dõi"}
-    </Button>
+    <>
+      <Button
+        onClick={toggle}
+        disabled={pending}
+        aria-pressed={following}
+        size="lg"
+        variant={following ? "outline" : "secondary"}
+        icon={
+          following ? (
+            <CheckIcon width={18} height={18} className="animate-scale-in text-success" />
+          ) : (
+            <BellIcon width={18} height={18} />
+          )
+        }
+      >
+        {following ? "Đang theo dõi" : "Theo dõi"}
+      </Button>
+      {following && vapidPublicKey ? <PushToggle vapidPublicKey={vapidPublicKey} loggedIn={loggedIn} compact /> : null}
+    </>
   );
 }

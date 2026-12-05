@@ -142,7 +142,7 @@ CONFIRMED > ACTIVE > lượt xem cao > đăng sớm hơn. Các bản còn lại 
 |---|---|---|
 | **1 — MVP** | Schema 4.1; `minDurationSec` + `kind` cho nguồn; `parseEpisodeTitle` + test trên tiêu đề thật của bảng §3; gán bộ thủ công + hàng chờ duyệt cơ bản; `/series`, `/series/[slug]`, thanh tập + tự chuyển tập; nhãn AI, link kênh, trang `/ban-quyen` + gỡ theo khiếu nại | Thêm Thảo Lác + Giấc Mộng, duyệt bộ *Thiên Đạo Sụp Đổ* gộp tập từ hai kênh, xem liên tục được |
 | **2** ✅ | Đoán bộ tự động (alias + Haiku), bản dự phòng nhiều kênh, theo dõi + huy hiệu tập mới, RSS mỗi giờ, hàng trang chủ | Tập mới xuất hiện trên web < 1–2 giờ sau khi kênh đăng |
-| 3 | Thông báo (email / web push), đoán lịch ra tập, thêm nguồn hàng loạt | — |
+| **3** ✅ | Thông báo web push (email: không làm), đoán lịch ra tập, thêm nguồn hàng loạt | Người theo dõi nhận thông báo khi có tập mới |
 
 ## 6. Rủi ro
 
@@ -174,3 +174,24 @@ CONFIRMED > ACTIVE > lượt xem cao > đăng sớm hơn. Các bản còn lại 
 Cần cấu hình để "tập mới lên web < 1–2 giờ": secret `CRON_SECRET` + biến `SITE_URL` trên GitHub (Actions), `YOUTUBE_API_KEY`
 và `CRON_SECRET` trên Vercel; `ANTHROPIC_API_KEY` nếu muốn Haiku đoán bộ. Điều kiện để tập mới tự lên: admin đã duyệt ít nhất
 một tập của bộ và tên bộ trong tiêu đề khớp alias.
+
+## 8. Trạng thái GĐ3 (2026-12-05)
+
+Người dùng chốt: **chỉ web push**, không gửi email (không cần dịch vụ/tài khoản bên ngoài).
+
+Đã làm:
+- **Web push**: `PushEndpoint` (mỗi thiết bị, tối đa 10/người), service worker `public/sw.js` (chỉ xử lý push và bấm vào
+  thông báo, không cache), `POST/DELETE /api/push`, nút "Bật thông báo tập mới" cạnh "Theo dõi" ở trang bộ và ở tab mới
+  `/me/following`. `notifyNewEpisodes` chạy sau `/api/cron/rss` (mỗi giờ) và `/api/cron/sync`: gom tập công khai chưa báo
+  (`Movie.pushNotifiedAt`), đánh dấu trước để không gửi trùng, gửi một thông báo mỗi bộ (link tới tập mới sớm nhất), chỉ
+  báo tập đăng trong 3 ngày. Endpoint bị giới hạn ở dịch vụ push của trình duyệt (chống SSRF); endpoint hết hạn tự xóa.
+  iPhone/iPad chỉ nhận được khi người dùng "Thêm vào MH chính" — nút hiện hướng dẫn này.
+- **Đoán lịch ra tập** (`src/lib/series/schedule.ts`, thuần, có test): nhịp (hằng ngày / thứ trong tuần / khoảng N ngày),
+  giờ thường đăng, số tập mỗi lần, ngày dự kiến tập sau; hiện ở trang bộ đang ra, ẩn khi bộ im lặng quá lâu.
+- **Thêm nguồn hàng loạt**: `/admin/sources` → "Thêm nhiều nguồn cùng lúc", tối đa 30 dòng, dùng chung cài đặt, bỏ dòng trùng
+  và dòng `#`, báo kết quả từng dòng; dừng khi hết quota. Chỉ tạo nguồn, không đồng bộ ngay.
+
+Cần cấu hình: chạy `npm run push:keys` **một lần**, đặt `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (và nên đặt `VAPID_SUBJECT`
+hoặc `CONTACT_EMAIL`) trên Vercel. Đổi khóa sau này sẽ làm mất mọi đăng ký thông báo đã có.
+
+Chưa làm (để sau nếu cần): email; gộp hai bộ trùng (mục 4.5).

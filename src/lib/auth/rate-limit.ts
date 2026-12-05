@@ -1,31 +1,45 @@
-// Basic in-memory brute-force friction for login (per email, per process).
-// Not shared across instances; good enough for a single-node MVP.
+// Brute-force friction for login: at most MAX_FAILURES failed attempts per key (email) per WINDOW_MS.
+// Stored in Postgres (LoginAttempt) so every server instance sees the same counts; the decision rules
+// are the pure functions below, and the SQL in recordLoginFailure mirrors `afterFailure`.
+import { db } from "@/lib/db";
 
-const MAX_FAILURES = 5;
-const WINDOW_MS = 15 * 60 * 1000;
+export const MAX_FAILURES = 5;
+export const WINDOW_MS = 15 * 60 * 1000;
 
-type Entry = { count: number; firstAt: number };
-const failures = new Map<string, Entry>();
+export type AttemptWindow = { count: number; firstAt: Date };
 
-export function isLoginLocked(key: string, now = Date.now()): boolean {
-  const e = failures.get(key);
-  if (!e) return false;
-  if (now - e.firstAt > WINDOW_MS) {
-    failures.delete(key);
-    return false;
-  }
-  return e.count >= MAX_FAILURES;
+/** Locked while the current window holds MAX_FAILURES failures. An expired window never locks. */
+export function isLocked(entry: AttemptWindow | null, now: Date): boolean {
+  if (!entry) return false;
+  if (now.getTime() - entry.firstAt.getTime() > WINDOW_MS) return false;
+  return entry.count >= MAX_FAILURES;
 }
 
-export function recordLoginFailure(key: string, now = Date.now()): void {
-  const e = failures.get(key);
-  if (!e || now - e.firstAt > WINDOW_MS) failures.set(key, { count: 1, firstAt: now });
-  else e.count += 1;
-  if (failures.size > 10_000) {
-    for (const [k, v] of failures) if (now - v.firstAt > WINDOW_MS) failures.delete(k);
+/** The window after one more failure: a new window when there is none or it expired, else count + 1. */
+export function afterFailure(entry: AttemptWindow | null, now: Date): AttemptWindow {
+  if (!entry || now.getTime() - entry.firstAt.getTime() > WINDOW_MS) return { count: 1, firstAt: now };
+  return { count: entry.count + 1, firstAt: entry.firstAt };
+}
+
+export async function isLoginLocked(key: string, now = new Date()): Promise<boolean> {
+  const entry = await db.loginAttempt.findUnique({ where: { key }, select: { count: true, firstAt: true } });
+  return isLocked(entry, now);
+}
+
+export async function recordLoginFailure(key: string, now = new Date()): Promise<void> {
+  const expiredBefore = new Date(now.getTime() - WINDOW_MS);
+  // One atomic statement, so concurrent failures on different instances are all counted.
+  await db.$executeRaw`
+    INSERT INTO "LoginAttempt" ("key", "count", "firstAt") VALUES (${key}, 1, ${now})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count"   = CASE WHEN "LoginAttempt"."firstAt" < ${expiredBefore} THEN 1 ELSE "LoginAttempt"."count" + 1 END,
+      "firstAt" = CASE WHEN "LoginAttempt"."firstAt" < ${expiredBefore} THEN ${now} ELSE "LoginAttempt"."firstAt" END`;
+  // Occasionally drop long-expired rows so the table stays small.
+  if (Math.random() < 0.02) {
+    await db.loginAttempt.deleteMany({ where: { firstAt: { lt: new Date(now.getTime() - 24 * 3600 * 1000) } } });
   }
 }
 
-export function clearLoginFailures(key: string): void {
-  failures.delete(key);
+export async function clearLoginFailures(key: string): Promise<void> {
+  await db.loginAttempt.deleteMany({ where: { key } });
 }
