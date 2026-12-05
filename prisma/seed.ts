@@ -228,6 +228,23 @@ async function oembedOk(youtubeId: string): Promise<boolean | null> {
   }
 }
 
+/**
+ * Sharpest 16:9 thumbnail that exists. hqdefault/sddefault are 4:3 with black bars, so prefer
+ * maxresdefault (1280×720), then hq720, and only then fall back to hqdefault.
+ */
+async function bestThumbnailUrl(youtubeId: string): Promise<string> {
+  for (const name of ["maxresdefault", "hq720"]) {
+    const url = `https://i.ytimg.com/vi/${youtubeId}/${name}.jpg`;
+    try {
+      const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+      if (res.ok) return url;
+    } catch {
+      break; // offline: don't wait on the next probe
+    }
+  }
+  return `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
+}
+
 async function main() {
   // 1. Genres
   for (const g of STANDARD_GENRES) {
@@ -263,10 +280,13 @@ async function main() {
     (ok ? verified : unverified).push(m.youtubeId);
 
     const ch = CHANNELS[m.channel];
+    const thumbnailUrl = await bestThumbnailUrl(m.youtubeId);
     const common = {
       title: m.title,
       description: m.description,
-      thumbnailUrl: `https://i.ytimg.com/vi/${m.youtubeId}/hqdefault.jpg`,
+      thumbnailUrl,
+      // Demo has no TMDB key: use the wide YouTube frame as backdrop for the hero/watch page.
+      backdropUrl: thumbnailUrl.includes("hqdefault") ? null : thumbnailUrl,
       durationSec: m.durationSec,
       publishedAt: new Date(m.publishedAt),
       channelId: ch.id,
