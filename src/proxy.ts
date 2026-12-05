@@ -14,4 +14,4 @@ export async function proxy(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/movies/:slug", "/genres/:slug"] };
+export const config = { matcher: ["/movies/:slug", "/genres/:slug", "/series/:slug"] };

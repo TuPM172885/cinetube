@@ -128,6 +128,18 @@ Source 1───n Movie n───n Genre
 | `WatchlistItem` | Danh sách xem sau | khóa chính `(userId, movieId)` |
 | `WatchProgress` | Vị trí xem dở | `positionSec`, `durationSec`; ≥ 95% coi như đã xem xong |
 | `SyncLog` | Nhật ký mỗi lần chạy | `kind` (SOURCE/HEALTH_CHECK/ENRICH), `added/updated/hidden`, `error` |
+| `Series` | Bộ phim AI nhiều tập (Phase 3) | `slug`, `title`, `aliases` (JSON tên khác, dùng để so khớp), `status` (ONGOING/COMPLETED), `ageWarning`, `hiddenByAdmin` + `takedownReason` |
+
+Phase 3 (phim AI nhiều tập, chi tiết ở [aidd_docs/PLAN-ai-series.md](aidd_docs/PLAN-ai-series.md)) thêm:
+
+- `Source.kind`: `MOVIE` (phim lẻ, chỉ kênh chính chủ) hoặc `AI_SERIES` (được nhận kênh lồng tiếng lại, chỉ nhúng,
+  ghi nguồn). Kèm `minDurationSec` (mặc định 300 giây cho AI_SERIES), `numberingStyle` (`PART_EPISODE` kiểu
+  "Phần 5 - Tập 7", `SEASON_PART` kiểu "Mùa 5 - Phần 7"), `ageWarning`.
+- `Movie.seriesId` (→ `Series`), `videoKind` (`MOVIE` | `EPISODE` | `SEASON` | `COMPILATION` | `STANDALONE`),
+  `seasonFrom/seasonTo/episodeFrom/episodeTo`, `seriesMatch` (`AUTO` = hệ thống đoán, `CONFIRMED` = admin duyệt,
+  `REJECTED` = loại), `takedownReason`.
+- Danh mục phim lẻ chỉ lấy `videoKind = MOVIE`. Tập phim AI chỉ công khai khi `status = ACTIVE`,
+  `seriesMatch = CONFIRMED` và bộ phim không bị gỡ (`watchableOnly` trong `src/lib/catalog.ts`).
 
 Các giá trị "enum" là chuỗi (giữ từ thời SQLite), khai báo trong [src/lib/constants.ts](src/lib/constants.ts).
 
@@ -196,6 +208,24 @@ Chạy bằng `npm run sync -- --enrich`, hoặc tự chạy sau `/api/cron/sync
    phát, để không ghi đè vị trí đã lưu về 0.
 5. Video lỗi (bị xóa, tắt nhúng…) thì thay iframe bằng thông báo tiếng Việt kèm link mở trên YouTube.
 
+### 6.5b Phim AI nhiều tập (Phase 3)
+
+```
+Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5 phút)
+   ──▶ parseEpisodeTitle (src/lib/series/parse.ts): loại video + mùa/tập + tên bộ đoán được
+   ──▶ matchSeries với Series.title/aliases ──▶ gán seriesId, seriesMatch = AUTO
+   ──▶ admin duyệt ở /admin/series/review ──▶ CONFIRMED ──▶ hiện ở /series và /series/[slug]
+```
+
+- Tạo/sửa bộ phim hoặc đổi kiểu đánh số của nguồn sẽ chạy lại `reparseUnreviewed` (chỉ video AUTO/chưa duyệt).
+- `groupEpisodes` (src/lib/series/group.ts) gom theo (mùa, tập): bản chính = nhiều lượt xem nhất, các bản khác
+  là dự phòng; bản gộp/trọn mùa nằm ở mục "Xem liền mạch". Tập lẻ không có số mùa tính là mùa 1.
+- Trang xem tập vẫn là `/movies/[slug]`: có `EpisodeRail` (tập trước/sau, các tập lân cận) và thẻ đếm ngược
+  10 giây sang tập sau hiện **dưới** player (không phủ iframe), kèm "Đăng ký kênh" và link chính sách bản quyền.
+- **Gỡ theo khiếu nại** (`takedownAction`): video → `HIDDEN` + `hiddenByAdmin` + `takedownReason`; bộ phim →
+  `Series.hiddenByAdmin`; nguồn → tắt nguồn và ẩn mọi video của nguồn. Trang `/ban-quyen` hướng dẫn gửi khiếu nại
+  qua `CONTACT_EMAIL`.
+
 ### 6.6 Tài khoản & cá nhân hóa
 
 - **Đăng ký / đăng nhập**: Server Actions + zod. Mật khẩu hash scrypt (`node:crypto`), so sánh bằng `timingSafeEqual`.
@@ -216,6 +246,8 @@ Chạy bằng `npm run sync -- --enrich`, hoặc tự chạy sau `/api/cron/sync
 | `/admin/sources` | Thêm nguồn, bật/tắt, đồng bộ ngay |
 | `/admin/movies` | Tìm phim, ẩn/hiện thủ công (đặt `hiddenByAdmin`) |
 | `/admin/logs` | Xem `SyncLog` |
+| `/admin/series` | Danh sách bộ phim AI, tạo bộ (tên chuẩn + tên khác); `/admin/series/[id]` sửa bộ, bỏ duyệt/gỡ từng video, gỡ cả bộ |
+| `/admin/series/review` | Hàng chờ duyệt tập phim AI (lọc theo nguồn/đề xuất, sửa mùa/tập/loại, xác nhận hàng loạt) |
 
 Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm mới giao diện.
 
@@ -242,6 +274,7 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `YOUTUBE_API_KEY` | | trống = demo | Đồng bộ từ YouTube |
 | `TMDB_API_KEY` | | | Poster, thể loại, điểm |
 | `ANTHROPIC_API_KEY` | | | Tóm tắt AI tiếng Việt |
+| `CONTACT_EMAIL` | | trống | Email nhận khiếu nại bản quyền, hiện ở `/ban-quyen` |
 | `MIN_MOVIE_DURATION_MIN` | | 40 | Bỏ qua video ngắn hơn (trailer, clip) |
 | `APP_REGION` | | VN | Quốc gia dùng để kiểm tra chặn vùng |
 | `CRON_SECRET` | | trống = tắt | Secret cho `/api/cron/*` |

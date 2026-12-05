@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertIcon, ExternalLinkIcon } from "@/components/ui/Icons";
 import { loadYouTubeApi, PLAYER_STATE, type YTPlayer } from "@/components/player/youtube-api";
+import NextEpisodeCountdown from "@/components/player/NextEpisodeCountdown";
 
 type Props = {
   youtubeId: string;
@@ -13,6 +14,8 @@ type Props = {
   /** Resume position in seconds. */
   startAt: number;
   loggedIn: boolean;
+  /** Series episode to offer when this video ends (shown below the player, never over it). */
+  next?: { href: string; label: string } | null;
 };
 
 type PlayerError = number | "load";
@@ -38,13 +41,14 @@ export function playerErrorMessage(code: PlayerError): string {
   }
 }
 
-export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }: Props) {
+export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, next }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   /** Latest known position; used as the start point if the player is re-created (e.g. back navigation). */
   const positionRef = useRef(Math.max(0, Math.floor(startAt || 0)));
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<PlayerError | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [ended, setEnded] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -143,6 +147,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
               switch (e.data) {
                 case PLAYER_STATE.PLAYING:
                   hasPlayed = true;
+                  setEnded(false);
                   startTicker();
                   break;
                 case PLAYER_STATE.PAUSED:
@@ -152,6 +157,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
                 case PLAYER_STATE.ENDED:
                   stopTicker();
                   report("fetch", true);
+                  setEnded(true);
                   break;
               }
             },
@@ -191,6 +197,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}${resumeAt > 0 ? `&t=${resumeAt}s` : ""}`;
 
   return (
+    <>
     <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-2xl shadow-black/60 ring-1 ring-white/10">
       {status === "loading" ? (
         <div role="status" className="absolute inset-0 grid place-items-center text-sm text-white/60">
@@ -244,5 +251,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn }:
         </div>
       ) : null}
     </div>
+    {ended && next ? <NextEpisodeCountdown href={next.href} label={next.label} onCancel={() => setEnded(false)} /> : null}
+    </>
   );
 }

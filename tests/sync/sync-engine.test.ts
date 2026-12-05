@@ -6,6 +6,9 @@ type Row = Record<string, unknown> & { id: string; youtubeId: string; slug: stri
 
 const state = vi.hoisted(() => ({
   movies: [] as Row[],
+  series: [] as { id: string; title: string; aliases: string }[],
+  /** Overrides for the mocked video details (title / duration) by id. */
+  videoOverride: {} as Record<string, { title?: string; duration?: string }>,
   source: null as null | Record<string, unknown>,
   /** Called before each movie.create; may throw to simulate races. */
   beforeCreate: null as null | ((data: Record<string, unknown>) => void),
@@ -35,6 +38,7 @@ vi.mock("@/lib/db", () => {
         findUnique: async () => state.source,
         update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(state.source!, data),
       },
+      series: { findMany: async () => state.series },
       syncLog: { create: async () => ({ id: "log" }), update: async () => ({}) },
       movie: {
         findMany: async ({ where, select }: { where: { youtubeId: { in: string[] } }; select?: Record<string, boolean> }) =>
@@ -46,7 +50,8 @@ vi.mock("@/lib/db", () => {
         create: async ({ data }: { data: Record<string, unknown> }) => {
           state.beforeCreate?.(data);
           // eslint-disable-next-line @typescript-eslint/no-unused-vars -- drop the relation input
-          const { source: _s, ...rest } = data;
+          const { source: _s, series, ...rest } = data as Record<string, unknown> & { series?: { connect: { id: string } } };
+          if (series) rest.seriesId = series.connect.id;
           if (state.movies.some((m) => m.youtubeId === rest.youtubeId)) throw p2002(["youtubeId"]);
           if (state.movies.some((m) => m.slug === rest.slug)) throw p2002(["slug"]);
           const row = { id: `m${++seq}`, hiddenByAdmin: false, ...rest } as unknown as Row;
@@ -70,10 +75,11 @@ const { planVideoFetch, uniqueViolationTarget, uploadsPageIsSettled, uploadsCuto
 const vid = (i: number) => `vid${String(i).padStart(8, "0")}`; // 11 chars
 
 function ytVideo(id: string) {
+  const o = state.videoOverride[id] ?? {};
   return {
     id,
-    snippet: { publishedAt: "2024-01-01T00:00:00Z", channelId: "UC", channelTitle: "C", title: `Phim ${id}`, thumbnails: {}, liveBroadcastContent: "none" },
-    contentDetails: { duration: "PT1H30M" },
+    snippet: { publishedAt: "2024-01-01T00:00:00Z", channelId: "UC", channelTitle: "C", title: o.title ?? `Phim ${id}`, thumbnails: {}, liveBroadcastContent: "none" },
+    contentDetails: { duration: o.duration ?? "PT1H30M" },
     status: { privacyStatus: "public", embeddable: true, uploadStatus: "processed" },
     statistics: { viewCount: "5" },
   };
@@ -123,6 +129,8 @@ function storeMovie(youtubeId: string, extra: Partial<Row> = {}) {
 beforeEach(() => {
   state.movies = [];
   state.beforeCreate = null;
+  state.series = [];
+  state.videoOverride = {};
   state.source = { id: "src1", type: "PLAYLIST", youtubeId: "PLbig", uploadsPlaylistId: null, lastSyncedAt: null };
 });
 
@@ -215,6 +223,36 @@ describe("syncSource — admin-hidden movies", () => {
     await syncSource("src1");
     expect(state.movies.find((m) => m.youtubeId === vid(1))).toMatchObject({ status: "HIDDEN", embeddable: true, viewCount: 5 });
     expect(state.movies.find((m) => m.youtubeId === vid(2))).toMatchObject({ status: "ACTIVE" });
+  });
+});
+
+describe("syncSource — AI_SERIES sources", () => {
+  it("keeps short episodes, parses season/episode and guesses the series (AUTO, not confirmed)", async () => {
+    state.source = { id: "src1", type: "PLAYLIST", youtubeId: "PLai", uploadsPlaylistId: null, lastSyncedAt: null, kind: "AI_SERIES", minDurationSec: null, numberingStyle: null };
+    state.series = [{ id: "ser1", title: "Thiên Đạo Sụp Đổ", aliases: "[]" }];
+    state.videoOverride = {
+      [vid(0)]: { title: "PHẦN 5 - TẬP 9 | BẢN ĐẸP | Thiên Đạo Sụp Đổ - Từ Phàm Nhân Ta Nghịch Thiên Tu Đạo", duration: "PT32M37S" },
+      [vid(1)]: { title: "P1-4 | 11,5 GIỜ THỎA MÃN | Tạp Dịch Ngũ Linh Căn - Lư Thần", duration: "PT11H14M" },
+      [vid(2)]: { title: "Trailer", duration: "PT2M" },
+    };
+    mockYouTube([vid(0), vid(1), vid(2)]);
+
+    const r = await syncSource("src1");
+    expect(r.added).toBe(2);
+    expect(r.skipped).toBe(1); // 2 minutes < 5-minute AI_SERIES default
+    const ep = state.movies.find((m) => m.youtubeId === vid(0))!;
+    expect(ep).toMatchObject({ videoKind: "EPISODE", seasonFrom: 5, episodeFrom: 9, seriesId: "ser1", seriesMatch: "AUTO" });
+    const comp = state.movies.find((m) => m.youtubeId === vid(1))!;
+    expect(comp).toMatchObject({ videoKind: "COMPILATION", seasonFrom: 1, seasonTo: 4, seriesMatch: null });
+    expect(comp.seriesId).toBeUndefined();
+  });
+
+  it("ordinary MOVIE sources keep the 40-minute rule and get no episode fields", async () => {
+    state.videoOverride = { [vid(0)]: { title: "PHẦN 5 - TẬP 9 | X", duration: "PT32M" } };
+    mockYouTube([vid(0)]);
+    const r = await syncSource("src1");
+    expect(r.added).toBe(0);
+    expect(r.skipped).toBe(1);
   });
 });
 

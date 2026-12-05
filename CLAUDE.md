@@ -10,3 +10,4 @@ Kế hoạch, hợp đồng module và phân công: `aidd_docs/PLAN.md` (đọc 
 - DB: Prisma 6 + PostgreSQL trên Neon (`prisma/schema.prisma`, `DATABASE_URL` pooled + `DATABASE_URL_UNPOOLED` trong `.env`); đổi schema → `npm run db:push`. Giá trị "enum" ở `src/lib/constants.ts`.
 - Không bao giờ tải/re-host video hay che player YouTube; không dùng YouTube `search.list` (tốn 100 unit quota).
 - Chỉ hiển thị Movie có `status = ACTIVE`.
+- Nguồn `MOVIE`: chỉ kênh chính chủ. Nguồn `AI_SERIES` (phim AI nhiều tập, Phase 3): được lấy cả kênh lồng tiếng lại (người dùng chốt 2026-12-05), bắt buộc chỉ nhúng, ghi nguồn + link kênh, có quy trình gỡ theo khiếu nại — xem `aidd_docs/PLAN-ai-series.md`.

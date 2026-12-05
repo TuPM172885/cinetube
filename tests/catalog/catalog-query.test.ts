@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Keep tests DB-free: replace the Prisma client with spies.
-const { findMany, count, findFirst, genreFindUnique } = vi.hoisted(() => ({
+const { findMany, count, findFirst, genreFindUnique, seriesFindFirst } = vi.hoisted(() => ({
+  seriesFindFirst: vi.fn(),
   findMany: vi.fn(),
   count: vi.fn(),
   findFirst: vi.fn(),
   genreFindUnique: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({
-  db: { movie: { findMany, count, findFirst }, genre: { findUnique: genreFindUnique } },
+  db: { movie: { findMany, count, findFirst }, genre: { findUnique: genreFindUnique }, series: { findFirst: seriesFindFirst } },
 }));
 
 const {
@@ -23,6 +24,7 @@ const {
   normalizeQuery,
   parseCatalogDetailPath,
   searchTerms,
+  watchableOnly,
 } = await import("@/lib/catalog");
 const { PAGE_SIZE } = await import("@/lib/constants");
 
@@ -68,7 +70,7 @@ describe("search terms & case variants", () => {
 
 describe("buildMovieWhere", () => {
   it("always restricts to ACTIVE", () => {
-    expect(buildMovieWhere({ q: "", genre: "", year: null })).toEqual({ status: "ACTIVE" });
+    expect(buildMovieWhere({ q: "", genre: "", year: null })).toEqual({ status: "ACTIVE", videoKind: "MOVIE" });
   });
   it("ANDs one OR-group per term over title/overview/channelTitle", () => {
     const where = buildMovieWhere({ q: "sintel", genre: "", year: null });
@@ -135,7 +137,7 @@ describe("listMovies", () => {
   });
   it("never lists non-ACTIVE movies, even with no filters", async () => {
     await listMovies();
-    expect(findMany.mock.calls[0][0].where).toEqual({ status: "ACTIVE" });
+    expect(findMany.mock.calls[0][0].where).toEqual({ status: "ACTIVE", videoKind: "MOVIE" });
   });
 });
 
@@ -149,7 +151,7 @@ describe("search wildcard escaping", () => {
     for (const q of ["%", "%%", "_", "___", "\\", String.raw` % _ \ `]) {
       expect(normalizeListParams({ q }).q).toBe("");
       expect(searchTerms(q)).toEqual([]);
-      expect(buildMovieWhere({ q, genre: "", year: null })).toEqual({ status: "ACTIVE" });
+      expect(buildMovieWhere({ q, genre: "", year: null })).toEqual({ status: "ACTIVE", videoKind: "MOVIE" });
     }
   });
   it("never passes % or _ into a contains filter", () => {
@@ -189,8 +191,21 @@ describe("catalogDetailExists", () => {
   it("looks movies up by slug, ACTIVE only, selecting just the id", async () => {
     findFirst.mockResolvedValueOnce({ id: "m1" }).mockResolvedValueOnce(null);
     expect(await catalogDetailExists("/movies/sintel")).toBe(true);
-    expect(findFirst).toHaveBeenCalledWith({ where: { slug: "sintel", status: "ACTIVE" }, select: { id: true } });
+    expect(findFirst).toHaveBeenCalledWith({ where: { slug: "sintel", ...watchableOnly }, select: { id: true } });
     expect(await catalogDetailExists("/movies/hidden")).toBe(false);
+  });
+  it("looks series up by slug, hidden ones excluded", async () => {
+    seriesFindFirst.mockResolvedValueOnce({ id: "s1" }).mockResolvedValueOnce(null);
+    expect(await catalogDetailExists("/series/thien-dao-sup-do")).toBe(true);
+    expect(seriesFindFirst).toHaveBeenCalledWith({ where: { slug: "thien-dao-sup-do", hiddenByAdmin: false }, select: { id: true } });
+    expect(await catalogDetailExists("/series/nope")).toBe(false);
+    expect(parseCatalogDetailPath("/series/abc")).toEqual({ kind: "series", slug: "abc" });
+  });
+  it("only lets confirmed episodes of visible series through /movies/<slug>", () => {
+    expect(watchableOnly).toEqual({
+      status: "ACTIVE",
+      OR: [{ videoKind: "MOVIE" }, { seriesMatch: "CONFIRMED", series: { hiddenByAdmin: false } }],
+    });
   });
   it("looks genres up by unique slug", async () => {
     genreFindUnique.mockResolvedValueOnce(null);

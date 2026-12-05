@@ -1,7 +1,13 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
-import { SOURCE_TYPE } from "@/lib/constants";
+import { SOURCE_KIND, SOURCE_TYPE } from "@/lib/constants";
+import { takedownAction, updateSourceSettingsAction } from "../series-actions";
+import ActionForm from "@/components/admin/ActionForm";
+import SourceSettingsFields from "@/components/admin/SourceSettingsFields";
+import { Badge } from "@/components/ui/Badge";
+import SubmitButton from "@/components/admin/SubmitButton";
+import { Input } from "@/components/ui/Input";
 import { toggleSourceAction } from "../actions";
 import AddSourceForm from "@/components/admin/AddSourceForm";
 import SyncButton from "@/components/admin/SyncButton";
@@ -59,7 +65,8 @@ async function Sources() {
                 {sources.map((s) => {
                   const lastLog = s.syncLogs[0];
                   return (
-                    <tr key={s.id} className={s.enabled ? "" : "opacity-60"}>
+                    <Fragment key={s.id}>
+                    <tr className={(s.enabled ? "" : "opacity-60 ") + "border-b-0"}>
                       <td className="px-5 py-3 align-top">
                         <div className="flex items-center gap-3">
                           {s.thumbnailUrl && (
@@ -80,7 +87,11 @@ async function Sources() {
                         </div>
                       </td>
                       <td className="px-3 py-3 align-top text-foreground/85">
-                        {s.type === SOURCE_TYPE.CHANNEL ? "Kênh" : "Playlist"}
+                        <div className="space-y-1">
+                          <p>{s.type === SOURCE_TYPE.CHANNEL ? "Kênh" : "Playlist"}</p>
+                          {s.kind === SOURCE_KIND.AI_SERIES ? <Badge tone="info">Phim AI</Badge> : <Badge>Phim lẻ</Badge>}
+                          {s.ageWarning ? <Badge tone="danger">18+</Badge> : null}
+                        </div>
                       </td>
                       <td className="px-3 py-3 align-top text-foreground/85">{s._count.movies}</td>
                       <td className="px-3 py-3 align-top text-foreground/85">
@@ -113,6 +124,40 @@ async function Sources() {
                         <SyncButton sourceId={s.id} />
                       </td>
                     </tr>
+                    <tr className={s.enabled ? "" : "opacity-60"}>
+                      <td colSpan={6} className="px-5 pb-3 pt-0">
+                        <details className="group rounded-xl border border-line bg-white/[0.02] px-4 py-2">
+                          <summary className="cursor-pointer text-xs font-medium text-muted hover:text-foreground">
+                            Cài đặt nội dung &amp; gỡ nguồn
+                          </summary>
+                          <ActionForm action={updateSourceSettingsAction} className="mt-3 space-y-3" title="Đã lưu cài đặt nguồn">
+                            <>
+                                <input type="hidden" name="sourceId" value={s.id} />
+                                <SourceSettingsFields idPrefix={`src-${s.id}`} values={s} />
+                                <SubmitButton size="sm">
+                                  Lưu cài đặt
+                                </SubmitButton>
+                              </>
+                          </ActionForm>
+                          <ActionForm
+                            action={takedownAction}
+                            className="mt-4 flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center"
+                            title="Đã gỡ nguồn"
+                            confirmText={`Gỡ nguồn “${s.title}”? Nguồn sẽ bị tắt và mọi video của nguồn bị ẩn vĩnh viễn.`}
+                          >
+                            <>
+                                <input type="hidden" name="target" value="source" />
+                                <input type="hidden" name="targetId" value={s.id} />
+                                <Input name="reason" required minLength={3} placeholder="Lý do gỡ (khiếu nại bản quyền của…)" className="sm:max-w-md" />
+                                <SubmitButton size="sm" variant="danger">
+                                  Gỡ cả nguồn theo khiếu nại
+                                </SubmitButton>
+                              </>
+                          </ActionForm>
+                        </details>
+                      </td>
+                    </tr>
+                    </Fragment>
                   );
                 })}
               </tbody>

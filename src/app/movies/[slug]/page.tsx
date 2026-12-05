@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMovieBySlug, getRelatedMovies, type MovieDetail } from "@/lib/catalog";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getResumePosition, isInWatchlist } from "@/lib/user";
+import { getProgressMap, getResumePosition, isInWatchlist } from "@/lib/user";
+import { getEpisodeContext } from "@/lib/series/catalog";
+import { episodeLabel } from "@/lib/series/group";
+import EpisodeRail from "@/components/series/EpisodeRail";
 import {
   formatDate,
   formatDuration,
@@ -62,10 +65,18 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
   const movie = await getMovieBySlug(slug);
   if (!movie) notFound();
 
-  const user = await getCurrentUser();
-  const [startAt, inList] = user
-    ? await Promise.all([getResumePosition(user.id, movie.id), isInWatchlist(user.id, movie.id)])
-    : [0, false];
+  const [user, episode] = await Promise.all([getCurrentUser(), getEpisodeContext(movie)]);
+  const [startAt, inList, progress] = user
+    ? await Promise.all([
+        getResumePosition(user.id, movie.id),
+        isInWatchlist(user.id, movie.id),
+        episode ? getProgressMap(user.id, episode.series.grouped.playOrder.map((v) => v.id)) : {},
+      ])
+    : [0, false, {}];
+  const next = episode?.nav.next
+    ? { href: `/movies/${episode.nav.next.slug}`, label: episodeLabel(episode.nav.next) }
+    : null;
+  const channelUrl = `https://www.youtube.com/channel/${encodeURIComponent(movie.channelId)}`;
 
   const rating = formatRating(movie.rating);
   const meta = [formatYear(movie), formatDuration(movie.durationSec), formatViews(movie.viewCount), movie.country].filter(
@@ -97,6 +108,7 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
                 movieId={movie.id}
                 startAt={startAt}
                 loggedIn={Boolean(user)}
+                next={next}
               />
               {startAt > 0 ? (
                 <p className="mt-2 text-xs text-muted">Tiếp tục xem từ {formatTimestamp(startAt)}.</p>
@@ -151,16 +163,46 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
                     <span className="sr-only">(mở thẻ mới)</span>
                   </a>
                   {movie.publishedAt ? <> · Đăng ngày {formatDate(movie.publishedAt)}</> : null}
+                  {episode ? (
+                    <>
+                      {" · "}
+                      <a
+                        href={`${channelUrl}?sub_confirmation=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-accent underline-offset-2 hover:underline"
+                      >
+                        Đăng ký kênh {movie.channelTitle}
+                        <span className="sr-only">(mở thẻ mới)</span>
+                      </a>
+                    </>
+                  ) : null}
                 </p>
+                {episode ? (
+                  <p className="text-xs text-muted">
+                    Video thuộc quyền sở hữu của kênh đăng tải, CineTube chỉ nhúng trình phát YouTube. Chủ sở hữu nội dung cần gỡ
+                    video vui lòng xem{" "}
+                    <Link href="/ban-quyen" className="underline underline-offset-2 hover:text-accent">
+                      chính sách bản quyền
+                    </Link>
+                    .
+                  </p>
+                ) : null}
 
                 <MovieDescription movie={movie} synopsis={synopsis} />
               </div>
 
-              <aside aria-label="Phim tiếp theo" className="space-y-4">
-                <Suspense fallback={<Skeleton className="aspect-video w-full rounded-xl" />}>
-                  <UpNext movie={movie} />
-                </Suspense>
-              </aside>
+              {episode ? (
+                <aside aria-label="Danh sách tập">
+                  <EpisodeRail ctx={episode} progress={progress} />
+                </aside>
+              ) : (
+                <aside aria-label="Phim tiếp theo" className="space-y-4">
+                  <Suspense fallback={<Skeleton className="aspect-video w-full rounded-xl" />}>
+                    <UpNext movie={movie} />
+                  </Suspense>
+                </aside>
+              )}
             </div>
 
             <script
@@ -170,14 +212,16 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
             />
           </article>
 
-          <section aria-labelledby="related-title" className="space-y-4">
-            <h2 id="related-title" className="text-xl font-bold text-foreground">
-              Có thể bạn cũng thích
-            </h2>
-            <Suspense fallback={<CardGridSkeleton count={4} />}>
-              <RelatedMovies movie={movie} />
-            </Suspense>
-          </section>
+          {episode ? null : (
+            <section aria-labelledby="related-title" className="space-y-4">
+              <h2 id="related-title" className="text-xl font-bold text-foreground">
+                Có thể bạn cũng thích
+              </h2>
+              <Suspense fallback={<CardGridSkeleton count={4} />}>
+                <RelatedMovies movie={movie} />
+              </Suspense>
+            </section>
+          )}
         </div>
       </div>
     </WatchProvider>

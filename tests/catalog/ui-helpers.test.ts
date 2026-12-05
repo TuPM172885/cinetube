@@ -87,7 +87,7 @@ describe("buildFeaturedQuery", () => {
     expect(q.where).toMatchObject({ status: "ACTIVE", backdropUrl: { not: null } });
     expect(q.orderBy[0]).toEqual({ viewCount: "desc" });
     expect(q.take).toBe(5);
-    expect(buildFeaturedQuery(5, false).where).toEqual({ status: "ACTIVE" });
+    expect(buildFeaturedQuery(5, false).where).toEqual({ status: "ACTIVE", videoKind: "MOVIE" });
   });
   it("clamps the slide count", () => {
     expect(buildFeaturedQuery(0, true).take).toBe(1);

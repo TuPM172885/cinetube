@@ -6,6 +6,7 @@ const COLUMNS: Array<{ title: string; links: Array<{ href: string; label: string
     title: "Khám phá",
     links: [
       { href: "/movies", label: "Kho phim" },
+      { href: "/series", label: "Phim AI nhiều tập" },
       { href: "/movies?sort=new", label: "Mới cập nhật" },
       { href: "/movies?sort=popular", label: "Xem nhiều nhất" },
       { href: "/genres", label: "Thể loại" },
@@ -23,6 +24,7 @@ const COLUMNS: Array<{ title: string; links: Array<{ href: string; label: string
   {
     title: "Pháp lý",
     links: [
+      { href: "/ban-quyen", label: "Bản quyền & gỡ nội dung" },
       { href: "https://www.youtube.com/t/terms", label: "Điều khoản dịch vụ YouTube", external: true },
       { href: "https://policies.google.com/privacy", label: "Chính sách quyền riêng tư của Google", external: true },
     ],
@@ -41,8 +43,8 @@ export default function Footer() {
             </span>
           </Link>
           <p className="max-w-sm leading-relaxed">
-            Tổng hợp phim được các kênh YouTube chính chủ phát hành công khai và cho phép nhúng, phát bằng trình phát
-            YouTube chính thức. Chúng tôi không tải về hay lưu trữ lại bất kỳ video nào.
+            Tổng hợp phim được các kênh YouTube phát hành công khai và cho phép nhúng, phát bằng trình phát YouTube chính
+            thức. Chúng tôi không tải về hay lưu trữ lại bất kỳ video nào.
           </p>
         </div>
 
@@ -70,8 +72,8 @@ export default function Footer() {
       </div>
       <div className="border-t border-line">
         <p className="mx-auto max-w-7xl px-4 py-5 text-xs leading-relaxed text-subtle sm:px-6 lg:px-8">
-          Video thuộc quyền sở hữu của kênh YouTube gốc; lượt xem được tính cho kênh gốc. Mọi yêu cầu về bản quyền xin
-          liên hệ trực tiếp chủ kênh.
+          Video thuộc quyền sở hữu của kênh YouTube gốc; lượt xem được tính cho kênh gốc. Chủ sở hữu nội dung cần gỡ
+          video xin xem <Link href="/ban-quyen" className="underline underline-offset-2 hover:text-accent">chính sách bản quyền</Link>.
         </p>
       </div>
     </footer>

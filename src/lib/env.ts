@@ -15,6 +15,8 @@ const schema = z.object({
   CRON_SECRET: z.string().optional().default(""),
   /** Public base URL, used for canonical links, Open Graph images, sitemap.xml and robots.txt. */
   SITE_URL: z.string().url().default("http://localhost:3000"),
+  /** Where copyright owners send takedown requests (shown on /ban-quyen). Empty = only the generic notice. */
+  CONTACT_EMAIL: z.union([z.literal(""), z.string().email()]).optional().default(""),
 });
 
 export const env = schema.parse(process.env);
