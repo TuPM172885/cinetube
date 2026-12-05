@@ -169,6 +169,8 @@ CONFIRMED > ACTIVE > lượt xem cao > đăng sớm hơn. Các bản còn lại 
 - **RSS mỗi giờ**: `checkRssFeeds` đọc RSS (miễn phí, ~15 video mới nhất) của mọi nguồn đang bật, chỉ gọi `videos.list` cho id
   chưa có rồi đi qua `upsertVideos` như đồng bộ thường. Route `GET /api/cron/rss`, kích hoạt bởi `.github/workflows/rss-cron.yml`
   (phút 7 mỗi giờ; Vercel Hobby chỉ cho cron mỗi ngày). Ghi SyncLog `RSS` chỉ khi có video mới hoặc lỗi.
+  Từ 2026-12-06 thêm kích hoạt theo lượt truy cập (`POST /api/tick`, bảng `CronState`) vì tài khoản GitHub bị khóa Actions;
+  workflow vẫn giữ làm dự phòng.
 - Bản dự phòng nhiều kênh đã có từ GĐ1 (`groupEpisodes`).
 
 Cần cấu hình để "tập mới lên web < 1–2 giờ": secret `CRON_SECRET` + biến `SITE_URL` trên GitHub (Actions), `YOUTUBE_API_KEY`

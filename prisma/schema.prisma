@@ -146,6 +146,13 @@ model LoginAttempt {
   @@index([firstAt])
 }
 
+// Last run of a periodic job (key e.g. "rss"), so visit-triggered runs happen at most once per interval
+// across all server instances. See src/lib/sync/lazy-cron.ts.
+model CronState {
+  key       String   @id
+  lastRunAt DateTime
+}
+
 /// GĐ3: a browser's Web Push subscription (one user can have several devices).
 model PushEndpoint {
   id         String   @id @default(cuid())
