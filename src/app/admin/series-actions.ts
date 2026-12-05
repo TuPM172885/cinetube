@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
+import { expireCatalogNow } from "@/lib/catalog-cache";
 import { MOVIE_STATUS, SERIES_MATCH, SERIES_STATUS, SOURCE_KIND, VIDEO_KIND } from "@/lib/constants";
 import { checkbox, optInt, sourceSettingsSchema } from "@/components/admin/source-settings";
 import { uniqueSlug } from "@/lib/slug";
@@ -19,6 +20,7 @@ function fail(e: z.ZodError | string): ActionResult {
 }
 
 function done(message: string): ActionResult {
+  expireCatalogNow();
   revalidatePath("/", "layout");
   return { ok: true, message };
 }

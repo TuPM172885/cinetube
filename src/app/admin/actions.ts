@@ -4,6 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
+import { expireCatalogNow } from "@/lib/catalog-cache";
 import { addSource, syncSource } from "@/lib/sync";
 import { MOVIE_STATUS } from "@/lib/constants";
 import { env } from "@/lib/env";
@@ -65,6 +66,7 @@ export async function addSourceAction(_prev: ActionResult, formData: FormData): 
       ok = false;
     }
   }
+  expireCatalogNow();
   revalidatePath("/", "layout");
   return { ok, message };
 }
@@ -98,7 +100,10 @@ export async function bulkAddSourcesAction(_prev: BulkAddResult, formData: FormD
     }
   }
   const added = results.filter((r) => r.ok).length;
-  if (added > 0) revalidatePath("/", "layout");
+  if (added > 0) {
+    expireCatalogNow();
+    revalidatePath("/", "layout");
+  }
   const skipped = lines.length - results.length;
   return {
     ok: added > 0,
@@ -117,9 +122,11 @@ export async function syncSourceAction(sourceId: string): Promise<ActionResult> 
   if (!id.success) return { ok: false, message: "Nguồn không hợp lệ." };
   try {
     const result = describeSync(await syncSource(id.data));
+    expireCatalogNow();
     revalidatePath("/", "layout");
     return result;
   } catch (e) {
+    expireCatalogNow(); // the sync may have written some videos before failing
     refresh();
     return { ok: false, message: errorMessage(e) };
   }
@@ -157,6 +164,7 @@ export async function setMovieStatusAction(_prev: ActionResult, formData: FormDa
     await db.movie.update({ where: { id: id.data }, data: { status: MOVIE_STATUS.HIDDEN, hiddenByAdmin: true } });
   }
   // Catalog pages may be cached: invalidate everything.
+  expireCatalogNow();
   revalidatePath("/", "layout");
   return { ok: true, message: status.data === MOVIE_STATUS.ACTIVE ? "Đã hiện phim." : "Đã ẩn phim." };
 }

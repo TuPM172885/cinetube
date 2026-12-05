@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
-import { listGenreCovers, listGenres } from "@/lib/catalog";
+import { cachedGenreCovers, cachedListGenres } from "@/lib/catalog-cache";
 import MovieImage from "@/components/catalog/MovieImage";
 import { genreHue } from "@/components/catalog/catalog-view";
 import EmptyState from "@/components/ui/EmptyState";
@@ -37,8 +36,7 @@ export default function GenresPage() {
 }
 
 async function GenreList() {
-  await connection();
-  const [genres, covers] = await Promise.all([listGenres(), listGenreCovers()]);
+  const [genres, covers] = await Promise.all([cachedListGenres(), cachedGenreCovers()]);
   if (genres.length === 0) {
     return <EmptyState title="Chưa có thể loại nào" />;
   }

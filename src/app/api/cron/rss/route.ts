@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { checkCronAuth } from "@/lib/sync/cron-auth";
 import { DEMO_MODE_MESSAGE, isYoutubeConfigured } from "@/lib/sync";
 import { markJobRun, RSS_JOB, runRssJob } from "@/lib/sync/lazy-cron";
+import { expireCatalog } from "@/lib/catalog-cache";
 
 export const maxDuration = 120;
 
@@ -18,6 +19,11 @@ export async function GET(request: Request) {
   }
   // Mark first, so page views don't start a second check while this one runs.
   await markJobRun(RSS_JOB).catch(() => {});
-  const result = await runRssJob();
+  let result: Awaited<ReturnType<typeof runRssJob>>;
+  try {
+    result = await runRssJob();
+  } finally {
+    expireCatalog();
+  }
   return Response.json({ ok: result.errors.length === 0, ...result });
 }

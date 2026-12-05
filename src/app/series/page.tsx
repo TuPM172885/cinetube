@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { listSeries } from "@/lib/series/catalog";
+import { cachedListSeries } from "@/lib/catalog-cache";
 import { SERIES_STATUS } from "@/lib/constants";
 import SeriesCard from "@/components/series/SeriesCard";
 import Pagination from "@/components/catalog/Pagination";
@@ -62,7 +62,7 @@ async function SeriesGrid({ searchParams }: Pick<PageProps<"/series">, "searchPa
   const raw = await searchParams;
   const status = FILTERS.some((f) => f.value === first(raw.status)) ? first(raw.status) : "";
   const page = Math.max(1, Number.parseInt(first(raw.page), 10) || 1);
-  const result = await listSeries({ status, page });
+  const result = await cachedListSeries({ status, page });
 
   return (
     <div className="space-y-6">

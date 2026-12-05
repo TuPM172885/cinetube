@@ -4,6 +4,7 @@
 import { after } from "next/server";
 import { isYoutubeConfigured } from "@/lib/sync";
 import { claimJobRun, RSS_INTERVAL_MS, RSS_JOB, runRssJob } from "@/lib/sync/lazy-cron";
+import { expireCatalog } from "@/lib/catalog-cache";
 
 export const maxDuration = 120;
 
@@ -22,6 +23,8 @@ export async function POST() {
         console.log(`[tick] rss: ${r.sources} sources, ${r.added} added, ${r.errors.length} errors, ${r.tookMs}ms`);
       } catch (e) {
         console.error("[tick] rss failed:", e instanceof Error ? e.message : e);
+      } finally {
+        expireCatalog();
       }
     });
   }

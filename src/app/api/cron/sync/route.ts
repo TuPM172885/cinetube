@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { checkCronAuth } from "@/lib/sync/cron-auth";
 import { DEMO_MODE_MESSAGE, enrichMovies, isYoutubeConfigured, syncAllSources } from "@/lib/sync";
 import { notifyNewEpisodes } from "@/lib/push";
+import { expireCatalog } from "@/lib/catalog-cache";
 
 export const maxDuration = 300;
 
@@ -18,8 +19,14 @@ export async function GET(request: Request) {
   // `?full=1` rescans whole upload playlists (schedule it e.g. weekly) so videos that were rejected
   // earlier (embedding off, region-blocked, still processing) and later fixed get picked up.
   const fullScan = new URL(request.url).searchParams.get("full") === "1";
-  const results = await syncAllSources({ fullScan });
-  const enrich = await enrichMovies(50).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  let results: Awaited<ReturnType<typeof syncAllSources>>;
+  let enrich: Awaited<ReturnType<typeof enrichMovies>> | { error: string };
+  try {
+    results = await syncAllSources({ fullScan });
+    enrich = await enrichMovies(50).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  } finally {
+    expireCatalog(); // also after a failure: some videos may already be written
+  }
   const push = await notifyNewEpisodes().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
   return Response.json({
     ok: results.every((r) => !r.error),

@@ -1,7 +1,5 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
-import { getHomeSections } from "@/lib/catalog";
-import { listSeries } from "@/lib/series/catalog";
+import { cachedHomeSections, cachedListSeries } from "@/lib/catalog-cache";
 import SeriesRow from "@/components/series/SeriesRow";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getContinueWatching } from "@/lib/user";
@@ -23,9 +21,8 @@ export default function HomePage() {
 }
 
 async function HomeContent() {
-  // Catalog data changes with every sync/admin action: always read it at request time.
-  await connection();
-  const [sections, series] = await Promise.all([getHomeSections(), listSeries({ pageSize: 18 })]);
+  // Cached and tagged: sync jobs and admin actions expire it (src/lib/catalog-cache.ts).
+  const [sections, series] = await Promise.all([cachedHomeSections(), cachedListSeries({ pageSize: 18 })]);
 
   if (sections.totalMovies === 0 && series.total === 0) {
     return (
