@@ -5,6 +5,7 @@ import { listSeries } from "@/lib/series/catalog";
 import SeriesRow from "@/components/series/SeriesRow";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getContinueWatching } from "@/lib/user";
+import { listFollowedSeries } from "@/lib/series/follow";
 import { progressRatio } from "@/lib/format";
 import HeroSlide from "@/components/catalog/Hero";
 import HeroCarousel from "@/components/catalog/HeroCarousel";
@@ -60,6 +61,10 @@ async function HomeContent() {
         <ContinueWatchingRow />
       </Suspense>
 
+      <Suspense fallback={null}>
+        <FollowedSeriesRow />
+      </Suspense>
+
       <SeriesRow id="ai-series" title="Phim AI mới ra tập" series={series.series} href="/series" />
 
       <MovieRow id="popular" title="Top 10 xem nhiều" movies={sections.popular} href="/movies?sort=popular" ranked />
@@ -69,6 +74,14 @@ async function HomeContent() {
       ))}
     </div>
   );
+}
+
+/** Series the user follows, those with new episodes first. Per-user, like ContinueWatchingRow. */
+async function FollowedSeriesRow() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const series = await listFollowedSeries(user.id);
+  return <SeriesRow id="following" title="Bộ bạn đang theo dõi" series={series} />;
 }
 
 /** Per-user row; reads the session, so it streams in behind its own boundary. */

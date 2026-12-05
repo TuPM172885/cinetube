@@ -17,11 +17,13 @@ import {
   type YtVideo,
 } from "@/lib/youtube";
 import { createTmdbClient } from "@/lib/tmdb";
+import { fetchRssVideoIds } from "@/lib/youtube/rss";
 import { summarizeMovie } from "@/lib/ai/summary";
 import { genresForTmdbIds } from "./genres";
 import { decideHealth } from "./health";
 import { deriveEpisodeFields, type EpisodeFields } from "@/lib/series/assign";
 import { parseAliases, type SeriesCandidate } from "@/lib/series/parse";
+import { aiGuessUnmatched, autoConfirmSeries } from "@/lib/series/auto";
 import {
   PLAYLIST_HARD_CAP,
   planVideoFetch,
@@ -239,6 +241,7 @@ export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
     existing.push(...(await db.movie.findMany({ where: { youtubeId: { in: chunk } }, select: STORED_MOVIE_SELECT })));
   }
   const byYoutubeId = new Map(existing.map((m) => [m.youtubeId, m]));
+  const newEpisodeIds: string[] = [];
 
   for (const video of videos) {
     const verdict = evaluateVideo(video, opts);
@@ -255,6 +258,7 @@ export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
       const created = await createMovie(verdict.fields, sourceId, episode);
       if (created.ok) {
         counts.added++;
+        if (episode) newEpisodeIds.push(created.id);
         continue;
       }
       // A concurrent sync stored this video first: refresh that row instead.
@@ -280,7 +284,23 @@ export async function upsertVideos(videos: YtVideo[], sourceId: string | null) {
     if (decision.change === "hidden") counts.hidden++;
     else counts.updated++;
   }
+  if (newEpisodeIds.length > 0) await assignNewEpisodes(newEpisodeIds, candidates);
   return counts;
+}
+
+/**
+ * GĐ2 for newly added AI-series videos: let Claude Haiku suggest a series for those the alias match
+ * missed, then publish the alias-matched episodes that continue a confirmed run. Never fails a sync.
+ */
+async function assignNewEpisodes(movieIds: string[], candidates: SeriesCandidate[]) {
+  try {
+    await aiGuessUnmatched(movieIds, candidates);
+    const rows = await db.movie.findMany({ where: { id: { in: movieIds }, seriesId: { not: null } }, select: { seriesId: true } });
+    const seriesIds = [...new Set(rows.map((r) => r.seriesId!))];
+    if (seriesIds.length > 0) await autoConfirmSeries(seriesIds);
+  } catch (e) {
+    console.warn("[sync] series auto-assign failed:", errorMessage(e));
+  }
 }
 
 const STORED_MOVIE_SELECT = {
@@ -325,7 +345,7 @@ function refreshableFields(f: VideoFields): Prisma.MovieUpdateInput {
   };
 }
 
-type CreateOutcome = { ok: true } | { ok: false; existing: StoredMovie | null };
+type CreateOutcome = { ok: true; id: string } | { ok: false; existing: StoredMovie | null };
 
 /**
  * Insert a new movie. Unique-constraint races are resolved by inspecting the P2002 target:
@@ -349,8 +369,8 @@ async function createMovie(f: VideoFields, sourceId: string | null, episode: Epi
 
   for (const slug of slugs) {
     try {
-      await db.movie.create({ data: data(slug) });
-      return { ok: true };
+      const row = await db.movie.create({ data: data(slug), select: { id: true } });
+      return { ok: true, id: row.id };
     } catch (e) {
       const target = uniqueViolationTarget(e);
       if (target === null) throw e;
@@ -380,6 +400,60 @@ export async function syncAllSources(options: Pick<SyncSourceOptions, "fullScan"
     }
   }
   return results;
+}
+
+// ---------------------------------------------------------------------------------------------
+// GĐ2 RSS check (hourly)
+// ---------------------------------------------------------------------------------------------
+
+export type RssCheckResult = { sources: number; newIds: number; added: number; skipped: number; errors: string[] };
+
+/**
+ * Read every enabled source's RSS feed (free) and import the videos not stored yet. Costs one
+ * videos.list call per 50 new ids, so it can run every hour. Leaves lastSyncedAt alone: the daily
+ * full sync still pages the uploads playlist for anything the 15-item feed missed.
+ */
+export async function checkRssFeeds(fetchImpl: typeof fetch = fetch): Promise<RssCheckResult> {
+  const result: RssCheckResult = { sources: 0, newIds: 0, added: 0, skipped: 0, errors: [] };
+  if (!isYoutubeConfigured()) return { ...result, errors: [DEMO_MODE_MESSAGE] };
+  const yt = youtube();
+  const sources = await db.source.findMany({
+    where: { enabled: true },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, type: true, youtubeId: true, title: true },
+  });
+
+  for (const s of sources) {
+    result.sources++;
+    try {
+      const ids = await fetchRssVideoIds(s, fetchImpl);
+      const known = await storedYoutubeIds(ids);
+      const fresh = ids.filter((id) => !known.has(id));
+      if (fresh.length === 0) continue;
+      result.newIds += fresh.length;
+      const counts = await upsertVideos(await yt.getVideos(fresh), s.id);
+      result.added += counts.added;
+      result.skipped += counts.skipped;
+    } catch (e) {
+      result.errors.push(`${s.title}: ${errorMessage(e)}`);
+      if (/quota/i.test(errorMessage(e))) break;
+    }
+  }
+
+  // Quiet hours would flood the log page: only record runs that imported something or failed.
+  if (result.added > 0 || result.errors.length > 0) {
+    const now = new Date();
+    await db.syncLog.create({
+      data: {
+        kind: SYNC_KIND.RSS,
+        startedAt: now,
+        finishedAt: now,
+        added: result.added,
+        error: result.errors.length ? result.errors.slice(0, 5).join("; ") : null,
+      },
+    });
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------

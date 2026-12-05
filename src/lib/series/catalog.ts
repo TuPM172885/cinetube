@@ -51,14 +51,20 @@ export type SeriesListResult = { series: SeriesCard[]; total: number; page: numb
  * Series with at least one public video, most recently updated first.
  * Fine for hundreds of series: one groupBy, then one query for the page.
  */
-export async function listSeries(opts: { status?: string; page?: number; pageSize?: number } = {}): Promise<SeriesListResult> {
+export async function listSeries(
+  opts: { status?: string; page?: number; pageSize?: number; /** Only these series. */ ids?: string[] } = {},
+): Promise<SeriesListResult> {
   const pageSize = opts.pageSize ?? PAGE_SIZE;
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const status = opts.status === SERIES_STATUS.COMPLETED || opts.status === SERIES_STATUS.ONGOING ? opts.status : undefined;
 
   const stats = await db.movie.groupBy({
     by: ["seriesId"],
-    where: { ...publicEpisodeWhere, seriesId: { not: null }, series: { ...visibleSeries, ...(status ? { status } : {}) } },
+    where: {
+      ...publicEpisodeWhere,
+      seriesId: opts.ids ? { in: opts.ids } : { not: null },
+      series: { ...visibleSeries, ...(status ? { status } : {}) },
+    },
     _max: { publishedAt: true },
     _count: { _all: true },
   });

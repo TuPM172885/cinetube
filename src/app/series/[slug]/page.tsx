@@ -2,13 +2,16 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { getSeriesBySlug } from "@/lib/series/catalog";
 import { episodeLabel } from "@/lib/series/group";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getProgressMap } from "@/lib/user";
 import { truncate } from "@/lib/format";
 import { SERIES_STATUS } from "@/lib/constants";
+import { isFollowing, markSeriesSeen } from "@/lib/series/follow";
 import EpisodeList from "@/components/series/EpisodeList";
+import FollowButton from "@/components/series/FollowButton";
 import MovieImage from "@/components/catalog/MovieImage";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -52,7 +55,11 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
   if (!series) notFound();
 
   const user = await getCurrentUser();
-  const progress = user ? await getProgressMap(user.id, series.videos.map((v) => v.id)) : {};
+  const [progress, following] = user
+    ? await Promise.all([getProgressMap(user.id, series.videos.map((v) => v.id)), isFollowing(user.id, series.id)])
+    : [{}, false];
+  // Opening the series page clears its "N tập mới" badge (after the response is sent).
+  if (user && following) after(() => markSeriesSeen(user.id, series.id));
   const order = series.grouped.playOrder;
   // "Continue": the first episode in viewing order the user has not finished (after one they started or finished).
   const touched = order.findLastIndex((v) => progress[v.id]);
@@ -86,22 +93,27 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
               {series.grouped.compilations.length > 0 ? ` · ${series.grouped.compilations.length} bản gộp` : ""}
             </p>
             {series.description ? <p className="prose-read whitespace-pre-line">{series.description}</p> : null}
-            {resume ? (
-              <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
-                <ButtonLink href={`/movies/${resume.slug}`} size="lg">
-                  <PlayIcon width={18} height={18} />
-                  {touched >= 0 ? "Xem tiếp" : "Xem từ đầu"}: {episodeLabel(resume)}
-                </ButtonLink>
-                {touched >= 0 && order[0] && order[0].id !== resume.id ? (
-                  <ButtonLink href={`/movies/${order[0].slug}`} size="lg" variant="outline">
-                    Xem từ đầu
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap">
+              {resume ? (
+                <>
+                  <ButtonLink href={`/movies/${resume.slug}`} size="lg">
+                    <PlayIcon width={18} height={18} />
+                    {touched >= 0 ? "Xem tiếp" : "Xem từ đầu"}: {episodeLabel(resume)}
                   </ButtonLink>
-                ) : null}
+                  {touched >= 0 && order[0] && order[0].id !== resume.id ? (
+                    <ButtonLink href={`/movies/${order[0].slug}`} size="lg" variant="outline">
+                      Xem từ đầu
+                    </ButtonLink>
+                  ) : null}
+                </>
+              ) : null}
+              <FollowButton seriesId={series.id} initialFollowing={following} loggedIn={Boolean(user)} />
+              {resume ? (
                 <ButtonLink href="#chon-tap" size="lg" variant="ghost">
                   Chọn tập
                 </ButtonLink>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </div>
       </section>

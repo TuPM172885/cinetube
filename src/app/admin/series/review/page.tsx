@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
-import { SERIES_MATCH, SOURCE_KIND, VIDEO_KIND } from "@/lib/constants";
+import { SERIES_GUESS, SERIES_MATCH, SOURCE_KIND, VIDEO_KIND } from "@/lib/constants";
 import { episodeLabel } from "@/lib/series/group";
 import { bulkConfirmAction, reviewVideoAction } from "../../series-actions";
 import ActionForm from "@/components/admin/ActionForm";
@@ -67,6 +67,7 @@ async function Review({ searchParams }: { searchParams: Promise<Search> }) {
         publishedAt: true,
         channelTitle: true,
         seriesId: true,
+        seriesGuessBy: true,
         videoKind: true,
         seasonFrom: true,
         seasonTo: true,
@@ -228,6 +229,7 @@ async function Review({ searchParams }: { searchParams: Promise<Search> }) {
                           </p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             <Badge tone={v.seriesId ? "accent" : "neutral"}>Đoán: {episodeLabel(v)}</Badge>
+                            {v.seriesGuessBy === SERIES_GUESS.AI && <Badge tone="neutral">AI đoán bộ</Badge>}
                             {warn.map((w) => (
                               <Badge key={w} tone="warning">
                                 {w}

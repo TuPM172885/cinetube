@@ -28,6 +28,12 @@ vi.mock("@/lib/env", () => ({
   adminEmails: [],
 }));
 
+const auto = vi.hoisted(() => ({
+  aiGuessUnmatched: vi.fn(async () => 0),
+  autoConfirmSeries: vi.fn(async () => 0),
+}));
+vi.mock("@/lib/series/auto", () => auto);
+
 vi.mock("@/lib/db", () => {
   const pick = (row: Row, select?: Record<string, boolean>) =>
     select ? Object.fromEntries(Object.keys(select).map((k) => [k, row[k]])) : { ...row };
@@ -41,8 +47,17 @@ vi.mock("@/lib/db", () => {
       series: { findMany: async () => state.series },
       syncLog: { create: async () => ({ id: "log" }), update: async () => ({}) },
       movie: {
-        findMany: async ({ where, select }: { where: { youtubeId: { in: string[] } }; select?: Record<string, boolean> }) =>
-          state.movies.filter((m) => where.youtubeId.in.includes(m.youtubeId)).map((m) => pick(m, select)),
+        findMany: async ({
+          where,
+          select,
+        }: {
+          where: { youtubeId?: { in: string[] }; id?: { in: string[] }; seriesId?: { not: null } };
+          select?: Record<string, boolean>;
+        }) =>
+          state.movies
+            .filter((m) => (where.youtubeId ? where.youtubeId.in.includes(m.youtubeId) : where.id!.in.includes(m.id)))
+            .filter((m) => !where.seriesId || m.seriesId != null)
+            .map((m) => pick(m, select)),
         findUnique: async ({ where, select }: { where: { slug?: string; youtubeId?: string }; select?: Record<string, boolean> }) => {
           const row = state.movies.find((m) => (where.slug ? m.slug === where.slug : m.youtubeId === where.youtubeId));
           return row ? pick(row, select) : null;
@@ -241,18 +256,23 @@ describe("syncSource — AI_SERIES sources", () => {
     expect(r.added).toBe(2);
     expect(r.skipped).toBe(1); // 2 minutes < 5-minute AI_SERIES default
     const ep = state.movies.find((m) => m.youtubeId === vid(0))!;
-    expect(ep).toMatchObject({ videoKind: "EPISODE", seasonFrom: 5, episodeFrom: 9, seriesId: "ser1", seriesMatch: "AUTO" });
+    expect(ep).toMatchObject({ videoKind: "EPISODE", seasonFrom: 5, episodeFrom: 9, seriesId: "ser1", seriesMatch: "AUTO", seriesGuessBy: "ALIAS" });
     const comp = state.movies.find((m) => m.youtubeId === vid(1))!;
     expect(comp).toMatchObject({ videoKind: "COMPILATION", seasonFrom: 1, seasonTo: 4, seriesMatch: null });
     expect(comp.seriesId).toBeUndefined();
+    // GĐ2: the new episodes go to the AI guess (unmatched ones) and auto-confirm (matched series).
+    expect(auto.aiGuessUnmatched).toHaveBeenCalledWith([ep.id, comp.id], state.series.map((s) => ({ id: s.id, title: s.title, aliases: [] })));
+    expect(auto.autoConfirmSeries).toHaveBeenCalledWith(["ser1"]);
   });
 
   it("ordinary MOVIE sources keep the 40-minute rule and get no episode fields", async () => {
     state.videoOverride = { [vid(0)]: { title: "PHẦN 5 - TẬP 9 | X", duration: "PT32M" } };
     mockYouTube([vid(0)]);
+    auto.autoConfirmSeries.mockClear();
     const r = await syncSource("src1");
     expect(r.added).toBe(0);
     expect(r.skipped).toBe(1);
+    expect(auto.autoConfirmSeries).not.toHaveBeenCalled();
   });
 });
 
