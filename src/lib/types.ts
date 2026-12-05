@@ -27,5 +27,7 @@ export type SyncResult = {
   updated: number;
   hidden: number;
   skipped: number;
+  /** Videos left for the next run because this one hit its time budget (0 / absent = complete). */
+  remaining?: number;
   error?: string;
 };

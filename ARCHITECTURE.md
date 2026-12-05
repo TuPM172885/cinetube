@@ -171,11 +171,16 @@ Source ──▶ xác định playlist (playlist chính nó, hoặc "uploads" c�
        ──▶ evaluateVideo (bộ lọc):
              public · cho phép nhúng · không bị chặn ở APP_REGION
              · dài ≥ MIN_MOVIE_DURATION_MIN · không phải livestream · đã xử lý xong
-       ──▶ upsert Movie:
+       ──▶ upsert Movie (WRITE_CONCURRENCY = 6 lệnh ghi song song, id mới trước):
              • mới & đạt → tạo, status ACTIVE, slug duy nhất
              • đã có     → cập nhật tiêu đề/ảnh/lượt xem + quyết định status (decideHealth)
-       ──▶ ghi SyncLog; cập nhật lastSyncedAt (trừ khi lần quét bị cắt do vượt 20 000 mục)
+             • quá SYNC_TIME_BUDGET_MS (200 s) → ngừng ghi, phần còn lại báo `remaining`
+       ──▶ ghi SyncLog; cập nhật lastSyncedAt (trừ khi lần quét bị cắt do vượt 20 000 mục
+           hoặc còn video chưa kịp ghi — lần sau quét lại toàn bộ, id đã có được bỏ qua)
 ```
+
+Vercel dừng hàm ở 300 giây, nên lần đồng bộ đầu của kênh rất lớn có thể cần bấm "Đồng bộ ngay" 2–3 lần;
+mỗi lần kết thúc gọn và báo số video còn lại thay vì treo.
 
 `syncAllSources` chạy lần lượt từng nguồn đang bật và dừng ngay nếu gặp lỗi hết quota.
 

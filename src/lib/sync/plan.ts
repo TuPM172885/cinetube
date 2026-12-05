@@ -54,6 +54,46 @@ export function uniqueViolationTarget(e: unknown): "slug" | "youtubeId" | "unkno
   return "unknown";
 }
 
+/** Parallel DB writes per sync: Neon round trips dominate, so a few in flight cut wall time ~N-fold. */
+export const WRITE_CONCURRENCY = 6;
+
+/**
+ * Time budget for one syncSource call. Vercel stops a function at 300 s; stopping new writes at 200 s
+ * leaves room for series auto-assign and the SyncLog update, so a large first sync ends cleanly and
+ * the next run picks up the rest (already stored ids are skipped).
+ */
+export const SYNC_TIME_BUDGET_MS = 200_000;
+
+/**
+ * Run `fn` over `items` with at most `limit` calls in flight (completion order is not preserved).
+ * `shouldStop` is checked before each item starts; items not started are counted and returned.
+ */
+export async function forEachLimited<T>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<void>,
+  shouldStop: () => boolean = () => false,
+): Promise<{ notStarted: number }> {
+  let next = 0;
+  let notStarted = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      if (shouldStop()) {
+        notStarted++;
+        continue;
+      }
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return { notStarted };
+}
+
+export function remainingMessage(added: number, remaining: number): string {
+  return `Đã nhập ${added} video, còn ${remaining} video chưa kịp nhập (hết thời gian của một lần chạy) — bấm “Đồng bộ ngay” lần nữa để nhập tiếp.`;
+}
+
 export function truncationWarning(cap: number): string {
   return `Cảnh báo: danh sách phát có hơn ${cap} video — chỉ quét ${cap} mục đầu tiên ở lần đồng bộ này.`;
 }
