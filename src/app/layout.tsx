@@ -5,6 +5,7 @@ import Footer from "@/components/layout/Footer";
 import BottomNav, { BottomNavView } from "@/components/layout/BottomNav";
 import { Suspense } from "react";
 import { ToastProvider } from "@/components/ui/Toast";
+import LazyCronPing from "@/components/layout/LazyCronPing";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={<BottomNavView pathname={null} />}>
             <BottomNav />
           </Suspense>
+          <LazyCronPing />
         </ToastProvider>
       </body>
     </html>

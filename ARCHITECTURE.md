@@ -225,6 +225,10 @@ Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5
 
 - **RSS mỗi giờ** (`checkRssFeeds`, `GET /api/cron/rss`, GitHub Actions `rss-cron.yml`): đọc RSS của mọi nguồn đang bật,
   nhập video chưa có. Không đổi `lastSyncedAt`; đồng bộ đầy đủ hằng ngày vẫn chạy.
+  **Kích hoạt theo lượt truy cập** (`src/lib/sync/lazy-cron.ts`): `<LazyCronPing />` trong layout gửi `POST /api/tick`
+  (tối đa 10 phút/lần mỗi trình duyệt); route giành lượt bằng một câu upsert có điều kiện trên bảng `CronState`
+  (khóa `rss`, ≥ 55 phút từ lần trước, an toàn giữa nhiều instance) rồi chạy RSS + push trong `after()`.
+  Không cần dịch vụ ngoài; `/api/cron/rss` vẫn dùng được và cũng ghi `CronState` để không chạy trùng.
 - **Theo dõi bộ** (`SeriesFollow`, `/api/follow`, `src/lib/series/follow.ts`): hàng "Bộ bạn đang theo dõi" ở trang chủ,
   nhãn "N tập mới" = tập có `seriesConfirmedAt` sau `lastSeenAt`; mở trang bộ thì đặt lại `lastSeenAt`.
 - **Thông báo web push** (GĐ3, `src/lib/push/**`, `public/sw.js`, `/api/push`): người dùng bật trên từng thiết bị
@@ -283,6 +287,7 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `GET /api/cron/sync[?full=1]` | Đồng bộ mọi nguồn + enrich | `Authorization: Bearer $CRON_SECRET` |
 | `GET /api/cron/health` | Kiểm tra sức khỏe video | `Authorization: Bearer $CRON_SECRET` |
 | `GET /api/cron/rss` | Đọc RSS mọi nguồn, nhập video mới (mỗi giờ qua GitHub Actions) | `Authorization: Bearer $CRON_SECRET` |
+| `POST /api/tick` | Lượt truy cập kích hoạt RSS nền, tối đa 1 lần / 55 phút (202 = đã chạy, 204 = chưa đến lượt) | Công khai |
 | `POST/DELETE /api/follow` | Theo dõi / bỏ theo dõi bộ phim `{seriesId}` | Đăng nhập |
 | `POST/DELETE /api/push` | Lưu / xóa đăng ký web push của thiết bị (`PushSubscription.toJSON()`) | Đăng nhập |
 | `npm run push:keys` | Tạo cặp khóa VAPID cho web push | Chạy một lần |
