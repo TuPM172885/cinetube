@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { SERIES_STATUS } from "@/lib/constants";
 
 /** 16:9 card for a series: newest episode art, title, latest episode label. */
-export default function SeriesCard({ series, sizes }: { series: SeriesCardData; sizes: string }) {
+export default function SeriesCard({ series, sizes }: { series: SeriesCardData & { newCount?: number }; sizes: string }) {
   return (
     <Link href={`/series/${series.slug}`} className="group block rounded-xl transition active:scale-[0.97]">
       <div className="relative aspect-video overflow-hidden rounded-xl bg-surface-2 shadow-card ring-1 ring-line transition group-hover:ring-accent/60">
@@ -23,6 +23,11 @@ export default function SeriesCard({ series, sizes }: { series: SeriesCardData; 
           {series.status === SERIES_STATUS.COMPLETED ? <Badge tone="success">Hoàn thành</Badge> : <Badge tone="accent">Đang ra</Badge>}
           {series.ageWarning ? <Badge tone="danger">18+</Badge> : null}
         </div>
+        {series.newCount ? (
+          <span className="absolute right-2 top-2 rounded-full bg-red-700 px-2 py-0.5 text-caption font-bold text-white shadow-card">
+            {series.newCount} tập mới
+          </span>
+        ) : null}
         {series.latestLabel ? (
           <span className="absolute bottom-2 left-2 rounded-md bg-accent px-1.5 py-0.5 text-caption font-bold text-accent-foreground">
             {series.latestLabel}

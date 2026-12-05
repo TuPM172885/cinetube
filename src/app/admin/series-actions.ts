@@ -9,6 +9,7 @@ import { checkbox, optInt, sourceSettingsSchema } from "@/components/admin/sourc
 import { uniqueSlug } from "@/lib/slug";
 import { reparseUnreviewed } from "@/lib/series/backfill";
 import { NOT_AN_EPISODE } from "@/lib/series/assign";
+import { autoConfirmSeries } from "@/lib/series/auto";
 import type { ActionResult } from "./actions";
 
 const id = z.string().trim().min(1).max(64);
@@ -135,8 +136,12 @@ export async function reviewVideoAction(_prev: ActionResult, formData: FormData)
     seasonTo: episode.seasonTo ?? episode.seasonFrom,
     episodeTo: episode.episodeTo ?? episode.episodeFrom,
   };
-  await db.movie.updateMany({ where: { id: movieId }, data: { ...fixed, seriesId, seriesMatch: SERIES_MATCH.CONFIRMED } });
-  return done("Đã xác nhận video vào bộ phim.");
+  await db.movie.updateMany({
+    where: { id: movieId },
+    data: { ...fixed, seriesId, seriesMatch: SERIES_MATCH.CONFIRMED, seriesConfirmedAt: new Date() },
+  });
+  const more = await autoConfirmSeries([seriesId]);
+  return done(`Đã xác nhận video vào bộ phim${more ? ` (tự xác nhận thêm ${more} tập liền sau)` : ""}.`);
 }
 
 /** Confirm every selected video that already has a guessed series (AUTO), keeping its guessed numbers. */
@@ -144,12 +149,15 @@ export async function bulkConfirmAction(_prev: ActionResult, formData: FormData)
   await requireAdmin();
   const ids = z.array(id).max(500).safeParse(formData.getAll("ids"));
   if (!ids.success || ids.data.length === 0) return fail("Chưa chọn video nào.");
-  const r = await db.movie.updateMany({
-    where: { id: { in: ids.data }, seriesMatch: SERIES_MATCH.AUTO, seriesId: { not: null } },
-    data: { seriesMatch: SERIES_MATCH.CONFIRMED },
-  });
+  const where = { id: { in: ids.data }, seriesMatch: SERIES_MATCH.AUTO, seriesId: { not: null } };
+  const touched = await db.movie.findMany({ where, select: { seriesId: true } });
+  const r = await db.movie.updateMany({ where, data: { seriesMatch: SERIES_MATCH.CONFIRMED, seriesConfirmedAt: new Date() } });
   const skipped = ids.data.length - r.count;
-  return done(`Đã xác nhận ${r.count} video${skipped ? ` (bỏ qua ${skipped} video chưa có bộ phim đề xuất)` : ""}.`);
+  const more = touched.length ? await autoConfirmSeries([...new Set(touched.map((t) => t.seriesId!))]) : 0;
+  return done(
+    `Đã xác nhận ${r.count} video${skipped ? ` (bỏ qua ${skipped} video chưa có bộ phim đề xuất)` : ""}` +
+      `${more ? `, tự xác nhận thêm ${more} tập liền sau` : ""}.`,
+  );
 }
 
 /** Send a confirmed video back to the review queue (hidden from the public until confirmed again). */
@@ -157,7 +165,11 @@ export async function unconfirmVideoAction(_prev: ActionResult, formData: FormDa
   await requireAdmin();
   const movieId = id.safeParse(formData.get("movieId"));
   if (!movieId.success) return fail("Video không hợp lệ.");
-  await db.movie.updateMany({ where: { id: movieId.data }, data: { seriesMatch: SERIES_MATCH.AUTO } });
+  // seriesGuessBy null: an admin pulled it back, so auto-confirm must not publish it again by itself.
+  await db.movie.updateMany({
+    where: { id: movieId.data },
+    data: { seriesMatch: SERIES_MATCH.AUTO, seriesConfirmedAt: null, seriesGuessBy: null },
+  });
   return done("Đã đưa video về hàng chờ duyệt.");
 }
 

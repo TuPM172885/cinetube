@@ -1,0 +1,37 @@
+# Hourly RSS check: new episodes of followed AI series appear within ~1-2 hours of upload.
+# Vercel Hobby crons run at most once a day, so GitHub Actions triggers /api/cron/rss instead.
+# Setup (repository Settings → Secrets and variables → Actions):
+#   - secret   CRON_SECRET: same value as the CRON_SECRET env var on Vercel
+#   - variable SITE_URL:    production URL, e.g. https://cinetube.vercel.app (no trailing slash)
+# GitHub may start scheduled runs a few minutes late; that is fine for a 1-2 hour target.
+name: RSS cron
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rss-cron
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/cron/rss
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::warning::SITE_URL variable or CRON_SECRET secret is not set; skipping."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 150 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/rss"
+          echo

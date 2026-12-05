@@ -7,7 +7,7 @@ export type MovieStatus = (typeof MOVIE_STATUS)[keyof typeof MOVIE_STATUS];
 export const ROLE = { USER: "USER", ADMIN: "ADMIN" } as const;
 export type Role = (typeof ROLE)[keyof typeof ROLE];
 
-export const SYNC_KIND = { SOURCE: "SOURCE", HEALTH_CHECK: "HEALTH_CHECK", ENRICH: "ENRICH" } as const;
+export const SYNC_KIND = { SOURCE: "SOURCE", HEALTH_CHECK: "HEALTH_CHECK", ENRICH: "ENRICH", RSS: "RSS" } as const;
 export type SyncKind = (typeof SYNC_KIND)[keyof typeof SYNC_KIND];
 
 export const SESSION_COOKIE = "ct_session";
@@ -33,6 +33,13 @@ export type SeriesStatus = (typeof SERIES_STATUS)[keyof typeof SERIES_STATUS];
 
 export const SERIES_MATCH = { AUTO: "AUTO", CONFIRMED: "CONFIRMED", REJECTED: "REJECTED" } as const;
 export type SeriesMatch = (typeof SERIES_MATCH)[keyof typeof SERIES_MATCH];
+
+/** How a video's series was guessed (Movie.seriesGuessBy). Only ALIAS guesses may be auto-confirmed. */
+export const SERIES_GUESS = { ALIAS: "ALIAS", AI: "AI" } as const;
+export type SeriesGuess = (typeof SERIES_GUESS)[keyof typeof SERIES_GUESS];
+
+/** At most this many unmatched new videos per sync are sent to Claude Haiku for a series guess. */
+export const AI_SERIES_GUESS_LIMIT = 20;
 
 /**
  * How a channel's "Phần / Mùa / Tập" words map to season/episode.

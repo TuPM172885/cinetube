@@ -13,6 +13,7 @@ const KIND_LABEL: Record<string, string> = {
   [SYNC_KIND.SOURCE]: "Đồng bộ nguồn",
   [SYNC_KIND.HEALTH_CHECK]: "Kiểm tra phim",
   [SYNC_KIND.ENRICH]: "Làm giàu dữ liệu",
+  [SYNC_KIND.RSS]: "Kiểm tra RSS (tập mới)",
 };
 
 export default function AdminLogsPage({ searchParams }: { searchParams: SearchParams }) {

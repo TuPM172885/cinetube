@@ -89,7 +89,7 @@ cinetube/
 │   │   ├── admin/…                      # Tổng quan, nguồn, phim, nhật ký sync
 │   │   ├── api/progress, watchlist      # API cho client
 │   │   ├── api/auth/logout
-│   │   ├── api/cron/sync, health        # Cron (Bearer CRON_SECRET)
+│   │   ├── api/cron/sync, health, rss   # Cron (Bearer CRON_SECRET)
 │   │   └── sitemap.ts, robots.ts        # SEO
 │   ├── components/          # UI theo khối: catalog, player, layout, ui, user, admin
 │   └── lib/
@@ -138,6 +138,8 @@ Phase 3 (phim AI nhiều tập, chi tiết ở [aidd_docs/PLAN-ai-series.md](aid
 - `Movie.seriesId` (→ `Series`), `videoKind` (`MOVIE` | `EPISODE` | `SEASON` | `COMPILATION` | `STANDALONE`),
   `seasonFrom/seasonTo/episodeFrom/episodeTo`, `seriesMatch` (`AUTO` = hệ thống đoán, `CONFIRMED` = admin duyệt,
   `REJECTED` = loại), `takedownReason`.
+- GĐ2: `Movie.seriesGuessBy` (`ALIAS` | `AI`, cách đoán bộ), `Movie.seriesConfirmedAt` (lúc tập được công khai);
+  `SeriesFollow(userId, seriesId, lastSeenAt)` cho "Theo dõi" và nhãn "N tập mới".
 - Danh mục phim lẻ chỉ lấy `videoKind = MOVIE`. Tập phim AI chỉ công khai khi `status = ACTIVE`,
   `seriesMatch = CONFIRMED` và bộ phim không bị gỡ (`watchableOnly` trong `src/lib/catalog.ts`).
 
@@ -214,8 +216,15 @@ Chạy bằng `npm run sync -- --enrich`, hoặc tự chạy sau `/api/cron/sync
 Sync nguồn AI_SERIES ──▶ bộ lọc (≥ minDurationSec, mặc định 5 phút)
    ──▶ parseEpisodeTitle (src/lib/series/parse.ts): loại video + mùa/tập + tên bộ đoán được
    ──▶ matchSeries với Series.title/aliases ──▶ gán seriesId, seriesMatch = AUTO
-   ──▶ admin duyệt ở /admin/series/review ──▶ CONFIRMED ──▶ hiện ở /series và /series/[slug]
+   ──▶ (GĐ2) chưa khớp: Claude Haiku gợi ý bộ (seriesGuessBy = AI, chỉ là gợi ý)
+   ──▶ (GĐ2) tự xác nhận tập khớp alias nối tiếp tập đã duyệt (auto-confirm.ts)
+   ──▶ admin duyệt phần còn lại ở /admin/series/review ──▶ CONFIRMED (+ seriesConfirmedAt) ──▶ /series, /series/[slug]
 ```
+
+- **RSS mỗi giờ** (`checkRssFeeds`, `GET /api/cron/rss`, GitHub Actions `rss-cron.yml`): đọc RSS của mọi nguồn đang bật,
+  nhập video chưa có. Không đổi `lastSyncedAt`; đồng bộ đầy đủ hằng ngày vẫn chạy.
+- **Theo dõi bộ** (`SeriesFollow`, `/api/follow`, `src/lib/series/follow.ts`): hàng "Bộ bạn đang theo dõi" ở trang chủ,
+  nhãn "N tập mới" = tập có `seriesConfirmedAt` sau `lastSeenAt`; mở trang bộ thì đặt lại `lastSeenAt`.
 
 - Tạo/sửa bộ phim hoặc đổi kiểu đánh số của nguồn sẽ chạy lại `reparseUnreviewed` (chỉ video AUTO/chưa duyệt).
 - `groupEpisodes` (src/lib/series/group.ts) gom theo (mùa, tập): bản chính = nhiều lượt xem nhất, các bản khác
@@ -260,6 +269,8 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `POST /api/auth/logout` | Đăng xuất | — |
 | `GET /api/cron/sync[?full=1]` | Đồng bộ mọi nguồn + enrich | `Authorization: Bearer $CRON_SECRET` |
 | `GET /api/cron/health` | Kiểm tra sức khỏe video | `Authorization: Bearer $CRON_SECRET` |
+| `GET /api/cron/rss` | Đọc RSS mọi nguồn, nhập video mới (mỗi giờ qua GitHub Actions) | `Authorization: Bearer $CRON_SECRET` |
+| `POST/DELETE /api/follow` | Theo dõi / bỏ theo dõi bộ phim `{seriesId}` | Đăng nhập |
 | `npm run sync [-- --health / --enrich]` | CLI tương đương cron | Chạy local |
 | `/sitemap.xml`, `/robots.txt` | SEO, dựa trên `SITE_URL` | — |
 
@@ -273,7 +284,7 @@ Sau mỗi thay đổi, action gọi `revalidatePath("/", "layout")` để làm m
 | `DATABASE_URL_UNPOOLED` | ✅ | — | Chuỗi kết nối Neon **trực tiếp**, Prisma dùng cho `db push` |
 | `YOUTUBE_API_KEY` | | trống = demo | Đồng bộ từ YouTube |
 | `TMDB_API_KEY` | | | Poster, thể loại, điểm |
-| `ANTHROPIC_API_KEY` | | | Tóm tắt AI tiếng Việt |
+| `ANTHROPIC_API_KEY` | | | Tóm tắt AI tiếng Việt; Claude Haiku gợi ý bộ cho video phim AI chưa khớp |
 | `CONTACT_EMAIL` | | trống | Email nhận khiếu nại bản quyền, hiện ở `/ban-quyen` |
 | `MIN_MOVIE_DURATION_MIN` | | 40 | Bỏ qua video ngắn hơn (trailer, clip) |
 | `APP_REGION` | | VN | Quốc gia dùng để kiểm tra chặn vùng |

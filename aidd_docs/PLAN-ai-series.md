@@ -141,7 +141,7 @@ CONFIRMED > ACTIVE > lượt xem cao > đăng sớm hơn. Các bản còn lại 
 | GĐ | Nội dung | Xong khi |
 |---|---|---|
 | **1 — MVP** | Schema 4.1; `minDurationSec` + `kind` cho nguồn; `parseEpisodeTitle` + test trên tiêu đề thật của bảng §3; gán bộ thủ công + hàng chờ duyệt cơ bản; `/series`, `/series/[slug]`, thanh tập + tự chuyển tập; nhãn AI, link kênh, trang `/ban-quyen` + gỡ theo khiếu nại | Thêm Thảo Lác + Giấc Mộng, duyệt bộ *Thiên Đạo Sụp Đổ* gộp tập từ hai kênh, xem liên tục được |
-| 2 | Đoán bộ tự động (alias + Haiku), bản dự phòng nhiều kênh, theo dõi + huy hiệu tập mới, RSS mỗi giờ, hàng trang chủ | Tập mới xuất hiện trên web < 1–2 giờ sau khi kênh đăng |
+| **2** ✅ | Đoán bộ tự động (alias + Haiku), bản dự phòng nhiều kênh, theo dõi + huy hiệu tập mới, RSS mỗi giờ, hàng trang chủ | Tập mới xuất hiện trên web < 1–2 giờ sau khi kênh đăng |
 | 3 | Thông báo (email / web push), đoán lịch ra tập, thêm nguồn hàng loạt | — |
 
 ## 6. Rủi ro
@@ -150,3 +150,27 @@ CONFIRMED > ACTIVE > lượt xem cao > đăng sớm hơn. Các bản còn lại 
 - **Ghép sai bộ/tập** → mặc định cần admin duyệt; số tập nhảy cóc được cảnh báo trong hàng chờ.
 - **Khối lượng duyệt**: ~10 kênh × ~10 video/ngày → GĐ2 phải tự xác nhận được phần lớn.
 - Quota YouTube: quét đầy đủ ~15 kênh ≈ 200–300 unit; hằng ngày chỉ vài chục unit. Không đáng lo.
+
+## 7. Trạng thái GĐ2 (2026-12-05)
+
+Đã làm:
+- **Đoán bộ**: khớp tên/alias như GĐ1, ghi `seriesGuessBy = ALIAS`. Video mới chưa khớp được gửi cho Claude Haiku
+  (`claude-haiku-5-5`, `src/lib/ai/series-match.ts`, tối đa `AI_SERIES_GUESS_LIMIT` = 20 video/lần đồng bộ, danh sách bộ
+  được cache prompt). Chỉ câu trả lời `confidence = high` được ghi, dạng gợi ý AUTO + `seriesGuessBy = AI`; **luôn chờ admin**
+  (hàng chờ có nhãn "AI đoán bộ"). Không có `ANTHROPIC_API_KEY` thì bỏ qua bước này.
+- **Tự xác nhận** (`src/lib/series/auto-confirm.ts`, thuần, có test): chỉ tập lẻ khớp bằng alias, bộ đã có ít nhất 1 tập admin duyệt,
+  số tập chưa có, và nối tiếp liền mạch (tập trước đã CONFIRMED, hoặc tập 1 của mùa ngay sau mùa cuối). Bản trùng, bản gộp,
+  nhảy cóc, gợi ý AI vẫn vào hàng chờ. Chạy sau mỗi lần đồng bộ và sau khi admin xác nhận (báo số tập tự xác nhận thêm).
+  Admin "đưa về hàng chờ" xóa `seriesGuessBy` để máy không tự đăng lại.
+- `Movie.seriesConfirmedAt` = lúc tập được công khai (admin hoặc tự xác nhận).
+- **Theo dõi**: `SeriesFollow(userId, seriesId, lastSeenAt)`, `/api/follow` (POST/DELETE), nút "Theo dõi" ở trang bộ.
+  Mở trang bộ thì cập nhật `lastSeenAt` (qua `after()`). Trang chủ có hàng "Bộ bạn đang theo dõi", thẻ có nhãn "N tập mới"
+  (tập có `seriesConfirmedAt > lastSeenAt`), bộ có tập mới đứng trước.
+- **RSS mỗi giờ**: `checkRssFeeds` đọc RSS (miễn phí, ~15 video mới nhất) của mọi nguồn đang bật, chỉ gọi `videos.list` cho id
+  chưa có rồi đi qua `upsertVideos` như đồng bộ thường. Route `GET /api/cron/rss`, kích hoạt bởi `.github/workflows/rss-cron.yml`
+  (phút 7 mỗi giờ; Vercel Hobby chỉ cho cron mỗi ngày). Ghi SyncLog `RSS` chỉ khi có video mới hoặc lỗi.
+- Bản dự phòng nhiều kênh đã có từ GĐ1 (`groupEpisodes`).
+
+Cần cấu hình để "tập mới lên web < 1–2 giờ": secret `CRON_SECRET` + biến `SITE_URL` trên GitHub (Actions), `YOUTUBE_API_KEY`
+và `CRON_SECRET` trên Vercel; `ANTHROPIC_API_KEY` nếu muốn Haiku đoán bộ. Điều kiện để tập mới tự lên: admin đã duyệt ít nhất
+một tập của bộ và tên bộ trong tiêu đề khớp alias.

@@ -78,6 +78,10 @@ model Movie {
   episodeTo      Int?
   /// SERIES_MATCH: AUTO (suggested, not public) | CONFIRMED (admin approved, public) | REJECTED
   seriesMatch    String?
+  /// SERIES_GUESS: how the series was guessed — ALIAS (title/alias match) | AI (Claude Haiku). Null when not guessed.
+  seriesGuessBy  String?
+  /// When the video became CONFIRMED (drives "Có tập mới" for followers).
+  seriesConfirmedAt DateTime?
   /// Set when an admin removed the video after a copyright complaint.
   takedownReason String?
 
@@ -94,6 +98,7 @@ model Movie {
   @@index([status, publishedAt])
   @@index([status, viewCount])
   @@index([seriesId, seasonFrom, episodeFrom])
+  @@index([seriesId, seriesConfirmedAt])
 }
 
 /// A multi-episode (AI) series. Its episodes are Movie rows from one or more sources.
@@ -114,6 +119,20 @@ model Series {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   videos         Movie[]
+  follows        SeriesFollow[]
+}
+
+/// A user following a series. lastSeenAt = last visit to the series page; newer confirmed episodes show as "Có tập mới".
+model SeriesFollow {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId   String
+  series     Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@id([userId, seriesId])
+  @@index([seriesId])
 }
 
 model Genre {
@@ -134,6 +153,7 @@ model User {
   sessions     Session[]
   watchlist    WatchlistItem[]
   progress     WatchProgress[]
+  follows      SeriesFollow[]
 }
 
 model Session {
@@ -173,7 +193,7 @@ model SyncLog {
   id         String    @id @default(cuid())
   sourceId   String?
   source     Source?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
-  /// SYNC_KIND: SOURCE | HEALTH_CHECK | ENRICH
+  /// SYNC_KIND: SOURCE | HEALTH_CHECK | ENRICH | RSS
   kind       String
   startedAt  DateTime  @default(now())
   finishedAt DateTime?
