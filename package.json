@@ -14,7 +14,8 @@
     "sync": "tsx scripts/sync.ts",
     "postinstall": "prisma generate",
     "admin:promote": "tsx scripts/promote-admin.ts",
-    "push:keys": "tsx scripts/push-keys.ts"
+    "push:keys": "tsx scripts/push-keys.ts",
+    "tags": "tsx scripts/tags.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

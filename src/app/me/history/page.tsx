@@ -43,7 +43,7 @@ async function HistoryContent() {
 
   if (items.length === 0) {
     return (
-      <EmptyState title="Bạn chưa xem phim nào" action={<ButtonLink href="/movies">Khám phá phim</ButtonLink>}>
+      <EmptyState title="Bạn chưa xem phim nào" action={<ButtonLink href="/#tat-ca">Khám phá phim</ButtonLink>}>
         Phim bạn xem sẽ xuất hiện ở đây để bạn xem tiếp đúng chỗ đã dừng.
       </EmptyState>
     );

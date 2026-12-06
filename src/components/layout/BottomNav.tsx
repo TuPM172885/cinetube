@@ -12,9 +12,9 @@ type Tab = NavItem & { icon: ComponentType<SVGProps<SVGSVGElement>> };
 
 export const BOTTOM_TABS: Tab[] = [
   { href: "/", label: "Trang chủ", match: "exact", icon: HomeIcon },
-  { href: "/series", label: "Phim AI", match: "prefix", icon: SparklesIcon },
-  { href: "/movies", label: "Kho phim", match: "prefix", icon: FilmIcon },
-  { href: "/movies#filter-q", label: "Tìm kiếm", match: "none", icon: SearchIcon },
+  { href: "/?format=new#tat-ca", label: "Tập mới", match: "none", icon: SparklesIcon },
+  { href: "/#tat-ca", label: "Kho phim", match: "none", icon: FilmIcon },
+  { href: "/#filter-q", label: "Tìm kiếm", match: "none", icon: SearchIcon },
   { href: "/me", label: "Của tôi", match: "prefix", icon: UserIcon },
 ];
 

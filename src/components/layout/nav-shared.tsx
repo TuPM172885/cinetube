@@ -7,9 +7,8 @@ export type NavItem = { href: string; label: string; match: "exact" | "prefix" |
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Trang chủ", match: "exact" },
-  { href: "/movies", label: "Kho phim", match: "prefix" },
-  { href: "/movies?sort=popular", label: "Xem nhiều", match: "none" },
-  { href: "/series", label: "Phim AI", match: "prefix" },
+  { href: "/?format=new#tat-ca", label: "Đang ra tập mới", match: "none" },
+  { href: "/?sort=popular#tat-ca", label: "Xem nhiều", match: "none" },
 ];
 
 export function isNavActive(pathname: string | null, item: Pick<NavItem, "href" | "match">): boolean {
@@ -26,7 +25,7 @@ export const navLinkClass = (active: boolean) =>
 
 /** Pure view: Suspense fallback (pathname null → nothing active) and body of <NavLinks>. */
 export function NavLinksView({ pathname, genreMenu }: { pathname: string | null; genreMenu: ReactNode }) {
-  const [home, catalog, popular, series] = NAV_ITEMS;
+  const [home, fresh, popular] = NAV_ITEMS;
   const link = (item: NavItem) => {
     const active = isNavActive(pathname, item);
     return (
@@ -38,9 +37,8 @@ export function NavLinksView({ pathname, genreMenu }: { pathname: string | null;
   return (
     <>
       {link(home)}
-      {link(catalog)}
-      {link(series)}
       {genreMenu}
+      {link(fresh)}
       {link(popular)}
     </>
   );

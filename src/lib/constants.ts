@@ -51,3 +51,14 @@ export type NumberingStyle = (typeof NUMBERING_STYLE)[keyof typeof NUMBERING_STY
 
 /** Default minimum video length for AI_SERIES sources (seconds). */
 export const AI_SERIES_MIN_DURATION_SEC = 300;
+
+/** Series label groups (Tag.group): WORLD = setting ("Tu tiên"), TROPE = plot motif ("Hệ thống"). */
+export const TAG_GROUP = { WORLD: "WORLD", TROPE: "TROPE" } as const;
+export type TagGroup = (typeof TAG_GROUP)[keyof typeof TAG_GROUP];
+
+/** Who put a label on a series (SeriesTag.source). ADMIN-tagged series are never re-tagged automatically. */
+export const TAG_SOURCE = { AUTO: "AUTO", ADMIN: "ADMIN" } as const;
+export type TagSource = (typeof TAG_SOURCE)[keyof typeof TAG_SOURCE];
+
+/** At most this many untagged series per run are sent to Claude Haiku for a "world" label. */
+export const AI_TAG_GUESS_LIMIT = 20;

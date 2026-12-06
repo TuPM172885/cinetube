@@ -59,7 +59,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
             </button>
           </div>
 
-          <Form action="/movies" role="search" aria-label="Tìm phim" className="relative" onSubmit={close}>
+          <Form action="/" role="search" aria-label="Tìm phim" className="relative" onSubmit={close}>
             <label htmlFor="drawer-search" className="sr-only">
               Tìm phim
             </label>
@@ -90,11 +90,11 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
               ))}
               <li>
                 <Link
-                  href="/genres"
+                  href="/#tat-ca"
                   onClick={close}
                   className="block rounded-xl px-3 py-2.5 text-base font-semibold text-foreground/90 transition hover:bg-white/5 hover:text-accent"
                 >
-                  Tất cả thể loại
+                  Tất cả phim
                 </Link>
               </li>
             </ul>
@@ -107,7 +107,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
               </h2>
               <div className="flex flex-wrap gap-2">
                 {genres.map((g) => (
-                  <ChipLink key={g.slug} href={`/genres/${g.slug}`} onClick={close}>
+                  <ChipLink key={g.slug} href={`/?tag=${g.slug}#tat-ca`} onClick={close}>
                     {g.name}
                   </ChipLink>
                 ))}

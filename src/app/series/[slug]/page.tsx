@@ -16,6 +16,9 @@ import EpisodeList from "@/components/series/EpisodeList";
 import FollowButton from "@/components/series/FollowButton";
 import MovieImage from "@/components/catalog/MovieImage";
 import { Badge } from "@/components/ui/Badge";
+import { cx } from "@/components/ui/cx";
+import { tagToneClass } from "@/components/series/SeriesCard";
+import { TAG_BY_SLUG } from "@/lib/series/tags";
 import { ButtonLink } from "@/components/ui/Button";
 import { PlayIcon } from "@/components/ui/Icons";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -93,6 +96,23 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
             <h1 id="series-title" className="text-title font-extrabold text-foreground">
               {series.title}
             </h1>
+            {series.tags.length > 0 ? (
+              <ul aria-label="Thể loại" className="flex flex-wrap gap-1.5">
+                {series.tags.map((slug) => {
+                  const t = TAG_BY_SLUG.get(slug)!;
+                  return (
+                    <li key={slug}>
+                      <Link
+                        href={`/?tag=${slug}#tat-ca`}
+                        className={cx("inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium transition hover:brightness-125", tagToneClass(t.group))}
+                      >
+                        {t.name}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
             <p className="text-sm text-muted">
               {series.grouped.seasons.length > 0 ? `${series.grouped.seasons.length} mùa · ` : ""}
               {order.length} phần xem theo thứ tự

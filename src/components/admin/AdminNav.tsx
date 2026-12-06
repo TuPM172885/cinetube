@@ -7,6 +7,7 @@ const LINKS: TabItem[] = [
   { href: "/admin/movies", label: "Phim", matchPrefix: true },
   { href: "/admin/series", label: "Phim AI", matchPrefix: false },
   { href: "/admin/series/review", label: "Duyệt tập", matchPrefix: true },
+  { href: "/admin/series/tags", label: "Nhãn", matchPrefix: true },
   { href: "/admin/logs", label: "Nhật ký đồng bộ", matchPrefix: true },
 ];
 
