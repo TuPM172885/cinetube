@@ -1,4 +1,5 @@
 import { cache, Suspense } from "react";
+import { preconnect } from "react-dom";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -62,6 +63,10 @@ export default function WatchPage({ params }: PageProps<"/movies/[slug]">) {
 
 
 async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"] }) {
+  // Warm up the connections the player needs (API script on youtube.com, iframe on the nocookie host)
+  // while the page data loads: the player is the first thing a phone user waits for.
+  preconnect("https://www.youtube.com");
+  preconnect("https://www.youtube-nocookie.com");
   const { slug } = await params;
   const movie = await cachedMovieBySlug(slug);
   if (!movie) notFound();
@@ -89,12 +94,14 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
   return (
     <WatchProvider>
       <div className="relative isolate">
-        {/* Soft, blurred copy of the movie art behind the player area. */}
+        {/* Soft, blurred copy of the movie art behind the player area. Tiny (320px), but it is the
+            largest image Chrome sees (the player is an iframe), so it is the LCP: load it eagerly. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] overflow-hidden">
           <MovieImage
             src={movie.backdropUrl || movie.thumbnailUrl}
             alt=""
-            sizes="100vw"
+            sizes="320px"
+            eager
             className="scale-110 object-cover opacity-25 blur-3xl brightness-75 saturate-75"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/85 to-background" />
@@ -147,7 +154,7 @@ async function Watch({ params }: { params: PageProps<"/movies/[slug]">["params"]
                   ) : null}
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
+                <div className="scrollbar-none -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                   <WatchlistButton movieId={movie.id} initialInList={inList} loggedIn={Boolean(user)} />
                   <ShareButton title={movie.title} />
                   <TheaterButton />
@@ -285,7 +292,7 @@ async function UpNext({ movie }: { movie: MovieDetail }) {
 
 function CompactMovie({ movie }: { movie: MovieCard }) {
   return (
-    <Link href={`/movies/${movie.slug}`} className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/5">
+    <Link href={`/movies/${movie.slug}`} className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/5 active:bg-white/10">
       <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-line">
         <MovieImage src={movie.thumbnailUrl} alt="" sizes="128px" className="object-cover" />
         <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 text-caption font-semibold text-foreground">

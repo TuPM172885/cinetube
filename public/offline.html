@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0f13" />
+    <title>Mất kết nối | CineTube</title>
+    <!-- Served by public/sw.js when a page can't be loaded offline. Self-contained: no network needed. -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+        background: #0e0f13;
+        color: #ececf1;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        text-align: center;
+      }
+      main { max-width: 22rem; }
+      svg { display: block; margin: 0 auto 1.5rem; }
+      h1 { margin: 0 0 0.5rem; font-size: 1.375rem; }
+      p { margin: 0 0 1.5rem; color: rgb(236 236 241 / 0.7); line-height: 1.6; }
+      button {
+        height: 2.75rem;
+        padding: 0 1.5rem;
+        border: 0;
+        border-radius: 999px;
+        background: #f5b301;
+        color: #0a0a0f;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#f5b301" />
+        <rect x="9" y="14" width="46" height="36" rx="6" fill="#0a0a0f" />
+        <path fill="#f5b301" d="M27 23.5v17a1.5 1.5 0 0 0 2.3 1.27l13.4-8.5a1.5 1.5 0 0 0 0-2.54l-13.4-8.5A1.5 1.5 0 0 0 27 23.5Z" />
+      </svg>
+      <h1>Bạn đang offline</h1>
+      <p>CineTube cần kết nối mạng để tải trang và phát phim từ YouTube. Hãy kiểm tra Wi‑Fi hoặc dữ liệu di động rồi thử lại.</p>
+      <button type="button" onclick="location.reload()">Thử lại</button>
+    </main>
+    <script>
+      // Come back by itself as soon as the connection returns.
+      window.addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

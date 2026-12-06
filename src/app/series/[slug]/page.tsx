@@ -79,7 +79,9 @@ async function SeriesDetailView({ params }: { params: PageProps<"/series/[slug]"
   return (
     <div className="space-y-8 pb-6">
       <section aria-labelledby="series-title" className="relative isolate overflow-hidden border-b border-line">
-        {art ? <MovieImage src={art} alt="" sizes="100vw" eager className="-z-10 scale-110 object-cover opacity-30 blur-2xl" /> : null}
+        {/* Blurred backdrop: same `sizes` as the poster below, so both use one download. It covers the
+            whole header, so Chrome counts it as the LCP image: load it eagerly, never lazy/low. */}
+        {art ? <MovieImage src={art} alt="" sizes="(min-width: 768px) 448px, 100vw" eager className="-z-10 scale-110 object-cover opacity-30 blur-2xl" /> : null}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-background/30 via-background/70 to-background" />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-end lg:px-8">
           {art ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GRID_COLUMNS, listVariant } from "@/components/catalog/card-variant";
-import { HERO_AUTOPLAY_MS, shouldAutoplay, wrapIndex } from "@/components/catalog/carousel";
+import { HERO_AUTOPLAY_MS, shouldAutoplay, swipeStep, wrapIndex } from "@/components/catalog/carousel";
 import { genreHue, parseView, withView } from "@/components/catalog/catalog-view";
 import { isNavActive, NAV_ITEMS } from "@/components/layout/nav-shared";
 import { buildFeaturedQuery } from "@/lib/catalog";
@@ -18,6 +18,13 @@ describe("listVariant", () => {
 });
 
 describe("carousel", () => {
+  it("turns a horizontal swipe into a slide step and ignores scrolls and taps", () => {
+    expect(swipeStep(-80, 10)).toBe(1);
+    expect(swipeStep(80, -10)).toBe(-1);
+    expect(swipeStep(20, 0)).toBe(0);
+    expect(swipeStep(-60, 70)).toBe(0);
+    expect(swipeStep(0, 0)).toBe(0);
+  });
   it("wraps indexes both ways", () => {
     expect(wrapIndex(0, 5)).toBe(0);
     expect(wrapIndex(5, 5)).toBe(0);

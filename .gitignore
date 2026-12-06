@@ -47,3 +47,6 @@ next-env.d.ts
 /prisma/*.db
 /prisma/*.db-journal
 .aidd/plugin-cache/
+
+# playwright (npm run e2e)
+/e2e-results/

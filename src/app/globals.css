@@ -155,6 +155,52 @@ body:has([data-dimmed]) .site-header:focus-within {
   opacity: 1;
 }
 
+/*
+ * Phones: blur behind translucent bars is expensive on mid-range Android while scrolling;
+ * use a near-opaque background instead.
+ */
+@media (max-width: 47.99rem) {
+  .site-header {
+    background-color: rgb(14 15 19 / 0.96);
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * Watch page, phone turned sideways during playback: the player frame grows to fill the screen
+ * (the real YouTube iframe, resized; nothing is drawn over it) and the bars get out of the way.
+ * Rotating back, the video ending or leaving the page restores the normal layout. Unlayered on
+ * purpose so it wins over the frame's Tailwind utilities (sticky, margins, max-width).
+ */
+@media (orientation: landscape) and (max-height: 32rem) and (pointer: coarse) {
+  .landscape-fill[data-engaged] {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    margin: 0;
+    max-width: none;
+    display: grid;
+    place-items: center;
+    background: #000;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .landscape-fill[data-engaged] .player-box {
+    width: min(100%, calc(100dvh * 16 / 9));
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .landscape-fill[data-engaged] > :not(.player-box) {
+    display: none;
+  }
+  body:has(.landscape-fill[data-engaged]) {
+    overflow: hidden;
+  }
+  body:has(.landscape-fill[data-engaged]) .site-header,
+  body:has(.landscape-fill[data-engaged]) .bottom-nav {
+    visibility: hidden;
+  }
+}
+
 /* Clear, consistent keyboard focus everywhere. */
 :focus-visible {
   outline: 2px solid var(--color-accent);

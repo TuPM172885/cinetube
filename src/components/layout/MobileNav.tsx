@@ -25,7 +25,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
         onClick={() => ref.current?.showModal()}
         aria-label="Mở menu"
         aria-haspopup="dialog"
-        className="grid size-10 place-items-center rounded-full text-foreground/85 transition hover:bg-white/10 md:hidden"
+        className="-ml-1.5 grid size-11 place-items-center rounded-full text-foreground/85 transition hover:bg-white/10 md:hidden"
       >
         <MenuIcon />
       </button>
@@ -38,7 +38,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
         }}
         className={cx(
           "m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-transparent p-0 text-foreground",
-          "backdrop:bg-black/70 backdrop:backdrop-blur-sm open:animate-slide-up",
+          "backdrop:bg-black/75 open:animate-slide-up",
         )}
       >
         <div className="flex h-full flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-5 shadow-pop">
@@ -53,7 +53,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
               type="button"
               onClick={close}
               aria-label="Đóng menu"
-              className="grid size-9 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-foreground"
+              className="-mr-2 grid size-11 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-foreground"
             >
               <CloseIcon />
             </button>
@@ -82,7 +82,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
                   <Link
                     href={item.href}
                     onClick={close}
-                    className="block rounded-xl px-3 py-2.5 text-base font-semibold text-foreground/90 transition hover:bg-white/5 hover:text-accent"
+                    className="block rounded-xl px-3 py-3 text-base font-semibold text-foreground/90 transition hover:bg-white/5 hover:text-accent"
                   >
                     {item.label}
                   </Link>
@@ -92,7 +92,7 @@ export default function MobileNav({ genres }: { genres: Array<{ slug: string; na
                 <Link
                   href="/#tat-ca"
                   onClick={close}
-                  className="block rounded-xl px-3 py-2.5 text-base font-semibold text-foreground/90 transition hover:bg-white/5 hover:text-accent"
+                  className="block rounded-xl px-3 py-3 text-base font-semibold text-foreground/90 transition hover:bg-white/5 hover:text-accent"
                 >
                   Tất cả phim
                 </Link>

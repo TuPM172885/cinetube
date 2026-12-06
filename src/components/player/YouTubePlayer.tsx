@@ -160,7 +160,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, n
                   report("fetch");
                   break;
                 case PLAYER_STATE.ENDED:
-                  setPlaying(false);
+                  setPlaying("ended");
                   stopTicker();
                   report("fetch", true);
                   setEnded(true);
@@ -169,7 +169,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, n
             },
             onError: (e) => {
               stopTicker();
-              setPlaying(false);
+              setPlaying("ended");
               if (cancelled) return;
               setError(e.data);
               setStatus("error");
@@ -187,7 +187,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, n
       // Unmount or hidden by client navigation: save where we are, then tear down.
       report("fetch");
       cancelled = true;
-      setPlaying(false);
+      setPlaying("ended");
       stopTicker();
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -206,7 +206,7 @@ export default function YouTubePlayer({ youtubeId, movieId, startAt, loggedIn, n
 
   return (
     <>
-    <div className="relative aspect-video w-full overflow-hidden bg-black shadow-2xl sm:rounded-xl shadow-black/60 ring-1 ring-white/10">
+    <div className="player-box relative aspect-video w-full overflow-hidden bg-black shadow-2xl sm:rounded-xl shadow-black/60 ring-1 ring-white/10">
       {status === "loading" ? (
         <div role="status" className="absolute inset-0 grid place-items-center text-sm text-white/60">
           <span className="flex items-center gap-3">

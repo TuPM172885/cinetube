@@ -27,7 +27,7 @@ export function Badge({ tone, className, children }: { tone?: Tone; className?: 
 }
 
 const CHIP =
-  "inline-flex h-9 items-center gap-1.5 sm:h-8 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium " +
+  "inline-flex h-10 items-center gap-1.5 sm:h-8 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium " +
   "transition duration-200 ease-cinema";
 
 export function chipClasses(active = false, className?: string): string {

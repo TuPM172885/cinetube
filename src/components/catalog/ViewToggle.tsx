@@ -20,7 +20,7 @@ const ListIcon = () => (
 export default function ViewToggle({ view, gridHref, listHref }: { view: CatalogView; gridHref: string; listHref: string }) {
   const item = (active: boolean) =>
     cx(
-      "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition",
+      "inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition sm:h-8",
       active ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground",
     );
   return (

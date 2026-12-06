@@ -41,7 +41,7 @@ export default function Header() {
   return (
     <HeaderFrame>
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-        <Suspense fallback={<span className="size-10 md:hidden" aria-hidden="true" />}>
+        <Suspense fallback={<span className="-ml-1.5 size-11 md:hidden" aria-hidden="true" />}>
           <MobileNavLoader />
         </Suspense>
 

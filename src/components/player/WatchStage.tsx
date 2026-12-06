@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { ShareIcon } from "@/components/ui/Icons";
@@ -13,14 +13,17 @@ type WatchCtx = {
   setTheater: (v: boolean) => void;
   /** Page around the player is dimmed (auto-dim kicked in while playing). */
   dimmed: boolean;
-  /** Called by the player on PLAYING / PAUSED / ENDED. */
-  setPlaying: (v: boolean) => void;
+  /** Playback started and has not ended (pauses included): phones in landscape then fill the screen with the player. */
+  engaged: boolean;
+  /** Called by the player on PLAYING / PAUSED / ENDED (ENDED and errors pass "ended"). */
+  setPlaying: (v: boolean | "ended") => void;
 };
 const Ctx = createContext<WatchCtx>({
   prefs: getServerPrefs(),
   theater: false,
   setTheater: () => {},
   dimmed: false,
+  engaged: false,
   setPlaying: () => {},
 });
 
@@ -39,7 +42,13 @@ export function WatchProvider({ children }: { children: ReactNode }) {
   const prefs = useSyncExternalStore(subscribePrefs, getPrefs, getServerPrefs);
   const theater = prefs.theater;
   const setTheater = (v: boolean) => setPref("theater", v);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlayingState] = useState(false);
+  const [engaged, setEngaged] = useState(false);
+  const setPlaying = useCallback((v: boolean | "ended") => {
+    setPlayingState(v === true);
+    if (v === true) setEngaged(true);
+    else if (v === "ended") setEngaged(false);
+  }, []);
   const [idle, setIdle] = useState(false);
 
   useEffect(() => {
@@ -68,7 +77,7 @@ export function WatchProvider({ children }: { children: ReactNode }) {
   }, [theater]);
 
   const dimmed = prefs.autoDim && playing && idle;
-  return <Ctx.Provider value={{ prefs, theater, setTheater, dimmed, setPlaying }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ prefs, theater, setTheater, dimmed, engaged, setPlaying }}>{children}</Ctx.Provider>;
 }
 
 /**
@@ -76,15 +85,17 @@ export function WatchProvider({ children }: { children: ReactNode }) {
  * with a backdrop BEHIND the frame — nothing is ever drawn over the YouTube iframe.
  */
 export function TheaterFrame({ children }: { children: ReactNode }) {
-  const { theater, setTheater, dimmed } = useWatch();
+  const { theater, setTheater, dimmed, engaged } = useWatch();
   const dark = theater || dimmed;
   return (
     <section
       aria-label="Trình phát video"
       data-theater={theater || undefined}
       data-dimmed={dimmed || undefined}
+      // Phone turned sideways during playback: globals.css lets the frame fill the screen (see .landscape-fill).
+      data-engaged={engaged || undefined}
       className={cx(
-        "relative mx-auto transition-[max-width] duration-500 ease-cinema",
+        "landscape-fill relative mx-auto transition-[max-width] duration-500 ease-cinema",
         // Phones/tablets: the player stays pinned at the top while the episode list scrolls under it.
         // Sits right under the sticky header; full-bleed below sm. The real iframe is pinned, nothing is layered over it.
         "max-md:sticky max-md:top-[calc(4rem+env(safe-area-inset-top))] max-md:z-30 max-md:bg-background max-sm:-mx-4",
@@ -126,8 +137,9 @@ export function TheaterButton() {
       variant={theater ? "primary" : "secondary"}
       aria-pressed={theater}
       onClick={() => setTheater(!theater)}
-      // In theater mode the exit button stays above the dark backdrop.
-      className={theater ? "relative z-50" : undefined}
+      // Theater mode means nothing on a phone (the player is already full width): desktop/tablet only,
+      // but the exit button always shows (a preference saved earlier) and stays above the dark backdrop.
+      className={theater ? "relative z-50" : "max-md:hidden"}
       icon={theaterIcon}
     >
       {theater ? "Thoát chế độ rạp" : "Chế độ rạp"}
