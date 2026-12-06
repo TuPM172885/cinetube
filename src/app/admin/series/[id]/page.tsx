@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/session";
-import { SERIES_MATCH } from "@/lib/constants";
+import { SERIES_MATCH, TAG_SOURCE } from "@/lib/constants";
+import { sortTagSlugs } from "@/lib/series/tags";
+import TagCheckboxes from "@/components/admin/TagCheckboxes";
 import { episodeLabel } from "@/lib/series/group";
-import { restoreSeriesAction, takedownAction, unconfirmVideoAction } from "../../series-actions";
+import { restoreSeriesAction, takedownAction, unconfirmVideoAction, updateSeriesTagsAction } from "../../series-actions";
 import ActionForm from "@/components/admin/ActionForm";
 import SeriesForm from "@/components/admin/SeriesForm";
 import { Card, StatusBadge, TableSkeleton, formatDateTime } from "@/components/admin/ui";
@@ -28,6 +30,9 @@ async function SeriesEdit({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const series = await db.series.findUnique({ where: { id } });
   if (!series) notFound();
+  const tagRows = await db.seriesTag.findMany({ where: { seriesId: id }, select: { source: true, tag: { select: { slug: true } } } });
+  const tagSlugs = sortTagSlugs(tagRows.map((t) => t.tag.slug));
+  const byAdmin = tagRows.some((t) => t.source === TAG_SOURCE.ADMIN);
   const videos = await db.movie.findMany({
     where: { seriesId: id, seriesMatch: SERIES_MATCH.CONFIRMED },
     orderBy: [{ seasonFrom: "asc" }, { episodeFrom: "asc" }, { publishedAt: "asc" }],
@@ -62,6 +67,21 @@ async function SeriesEdit({ params }: { params: Promise<{ id: string }> }) {
 
       <Card title={series.title}>
         <SeriesForm series={series} />
+      </Card>
+
+      <Card title="Nhãn thể loại">
+        <ActionForm action={updateSeriesTagsAction} title="Đã lưu nhãn" className="space-y-4">
+          <>
+            <input type="hidden" name="seriesId" value={series.id} />
+            <p className="text-sm text-muted">
+              {byAdmin
+                ? "Nhãn do admin chọn tay — đồng bộ sẽ không tự đổi. Bỏ chọn hết rồi lưu để quay về nhãn tự động."
+                : "Nhãn đang được gắn tự động theo tên bộ và tên video. Lưu ở đây để chốt nhãn bằng tay."}
+            </p>
+            <TagCheckboxes selected={tagSlugs} />
+            <SubmitButton size="sm">Lưu nhãn</SubmitButton>
+          </>
+        </ActionForm>
       </Card>
 
       <Card title="Gỡ theo khiếu nại bản quyền">

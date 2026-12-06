@@ -28,7 +28,7 @@ export default function CopyrightPage() {
           <li>Chỉ những video công khai mà kênh cho phép nhúng mới được hiển thị. Video bị gỡ trên YouTube sẽ tự ẩn khỏi CineTube.</li>
           <li>Mỗi video đều ghi rõ kênh đăng tải, có liên kết xem trên YouTube và đăng ký kênh.</li>
           <li>
-            Mục <Link href="/series" className="text-accent hover:underline">Phim AI</Link> gom các video phim hoạt hình tạo bằng AI
+            <Link href="/" className="text-accent hover:underline">Kho phim</Link> gom các video phim hoạt hình tạo bằng AI
             từ nhiều kênh YouTube. Kênh đăng tải có thể không phải là tác giả gốc của nội dung.
           </li>
         </ul>

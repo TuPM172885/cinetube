@@ -51,8 +51,8 @@ async function FollowingContent() {
         ) : (
           <div className="space-y-3 rounded-2xl border border-dashed border-line p-6 text-sm text-muted">
             <p>Bạn chưa theo dõi bộ nào. Bấm “Theo dõi” ở trang một bộ phim AI để nhận tập mới.</p>
-            <ButtonLink href="/series" variant="outline">
-              Xem phim AI
+            <ButtonLink href="/#tat-ca" variant="outline">
+              Khám phá kho phim
             </ButtonLink>
           </div>
         )}

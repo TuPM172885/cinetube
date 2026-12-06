@@ -4,6 +4,9 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { MOVIE_STATUS, PAGE_SIZE, SERIES_MATCH, SERIES_STATUS } from "@/lib/constants";
 import { episodeLabel, episodeNav, groupEpisodes, type EpisodeNav, type EpisodeVideo, type GroupedSeries } from "./group";
+import { foldSearch, seriesFormat, storySeconds, type SeriesIndexItem } from "./browse";
+import { parseAliases } from "./parse";
+import { sortTagSlugs } from "./tags";
 
 /** Videos visible on the public site. */
 export const publicEpisodeWhere = {
@@ -123,6 +126,8 @@ export type SeriesDetail = {
   isAI: boolean;
   /** The series or any of its sources is marked 18+. */
   ageWarning: boolean;
+  /** Label slugs in list order (./tags). */
+  tags: string[];
   videos: EpisodeVideo[];
   grouped: GroupedSeries;
   /** Channels that uploaded the public videos, most videos first. */
@@ -143,6 +148,7 @@ export const getSeriesBySlug = cache(async (slug: string): Promise<SeriesDetail 
       status: true,
       isAI: true,
       ageWarning: true,
+      tags: { select: { tag: { select: { slug: true } } } },
       videos: {
         where: publicEpisodeWhere,
         select: { ...episodeVideoSelect, source: { select: { ageWarning: true } } },
@@ -170,6 +176,7 @@ export const getSeriesBySlug = cache(async (slug: string): Promise<SeriesDetail 
     status: s.status,
     isAI: s.isAI,
     ageWarning: s.ageWarning || s.videos.some((v) => v.source?.ageWarning),
+    tags: sortTagSlugs(s.tags.map((t) => t.tag.slug)),
     videos,
     grouped: groupEpisodes(videos),
     channels: [...channelCounts.values()].sort((a, b) => b.count - a.count),
@@ -204,5 +211,66 @@ export async function listSeriesSlugs(): Promise<Array<{ slug: string; updatedAt
   return db.series.findMany({
     where: { ...visibleSeries, videos: { some: publicEpisodeWhere } },
     select: { slug: true, updatedAt: true },
+  });
+}
+
+/**
+ * Every visible series with a public video, as the home catalog needs it (filtered in memory by ./browse).
+ * Three queries regardless of size; cached as a whole by cachedSeriesIndex().
+ */
+export async function getSeriesIndex(): Promise<SeriesIndexItem[]> {
+  const videos = await db.movie.findMany({
+    where: { ...publicEpisodeWhere, seriesId: { not: null }, series: visibleSeries },
+    orderBy: { publishedAt: "desc" },
+    select: {
+      seriesId: true,
+      title: true,
+      durationSec: true,
+      viewCount: true,
+      publishedAt: true,
+      thumbnailUrl: true,
+      videoKind: true,
+      seasonFrom: true,
+      seasonTo: true,
+      episodeFrom: true,
+      episodeTo: true,
+      source: { select: { ageWarning: true } },
+    },
+  });
+  const bySeries = new Map<string, typeof videos>();
+  for (const v of videos) bySeries.set(v.seriesId!, [...(bySeries.get(v.seriesId!) ?? []), v]);
+  const rows = await db.series.findMany({
+    where: { id: { in: [...bySeries.keys()] } },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      status: true,
+      ageWarning: true,
+      posterUrl: true,
+      aliases: true,
+      tags: { select: { tag: { select: { slug: true } } } },
+    },
+  });
+  return rows.map((s) => {
+    const vids = bySeries.get(s.id)!; // newest first
+    const latest = vids[0];
+    return {
+      id: s.id,
+      slug: s.slug,
+      title: s.title,
+      status: s.status,
+      ageWarning: s.ageWarning || vids.some((v) => v.source?.ageWarning),
+      imageUrl: s.posterUrl ?? latest.thumbnailUrl,
+      isPoster: Boolean(s.posterUrl),
+      videoCount: vids.length,
+      latestAt: latest.publishedAt,
+      latestLabel: episodeLabel(latest),
+      format: seriesFormat(vids.map((v) => v.videoKind)),
+      totalSec: storySeconds(vids),
+      views: vids.reduce((n, v) => n + v.viewCount, 0),
+      tags: sortTagSlugs(s.tags.map((t) => t.tag.slug)),
+      searchText: foldSearch([s.title, ...parseAliases(s.aliases), ...vids.map((v) => v.title)].join(" ")),
+    };
   });
 }

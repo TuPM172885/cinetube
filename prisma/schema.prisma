@@ -122,6 +122,31 @@ model Series {
   updatedAt      DateTime @updatedAt
   videos         Movie[]
   follows        SeriesFollow[]
+  tags           SeriesTag[]
+}
+
+/// A label for AI series ("Tu tiên", "Hệ thống"…). The list itself lives in src/lib/series/tags.ts and is
+/// upserted from there; group = TAG_GROUP (WORLD: setting, TROPE: plot motif).
+model Tag {
+  id        String      @id @default(cuid())
+  slug      String      @unique
+  name      String
+  group     String
+  sortOrder Int         @default(0)
+  series    SeriesTag[]
+}
+
+/// Labels of a series. source = TAG_SOURCE: AUTO (keyword/AI tagging) | ADMIN (chosen by hand).
+/// A series with any ADMIN row is never re-tagged automatically.
+model SeriesTag {
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  tagId    String
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  source   String @default("AUTO")
+
+  @@id([seriesId, tagId])
+  @@index([tagId])
 }
 
 /// A user following a series. lastSeenAt = last visit to the series page; newer confirmed episodes show as "Có tập mới".

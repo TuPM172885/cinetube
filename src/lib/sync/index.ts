@@ -24,6 +24,7 @@ import { decideHealth } from "./health";
 import { deriveEpisodeFields, type EpisodeFields } from "@/lib/series/assign";
 import { parseAliases, type SeriesCandidate } from "@/lib/series/parse";
 import { aiGuessUnmatched, autoConfirmSeries } from "@/lib/series/auto";
+import { retagSeriesSafely } from "@/lib/series/tagging";
 import {
   forEachLimited,
   PLAYLIST_HARD_CAP,
@@ -318,7 +319,11 @@ async function assignNewEpisodes(movieIds: string[], candidates: SeriesCandidate
     await aiGuessUnmatched(movieIds, candidates);
     const rows = await db.movie.findMany({ where: { id: { in: movieIds }, seriesId: { not: null } }, select: { seriesId: true } });
     const seriesIds = [...new Set(rows.map((r) => r.seriesId!))];
-    if (seriesIds.length > 0) await autoConfirmSeries(seriesIds);
+    if (seriesIds.length > 0) {
+      await autoConfirmSeries(seriesIds);
+      // New public episodes bring new title words: refresh the series labels.
+      await retagSeriesSafely(seriesIds, { ai: true });
+    }
   } catch (e) {
     console.warn("[sync] series auto-assign failed:", errorMessage(e));
   }

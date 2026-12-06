@@ -9,7 +9,6 @@
 import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import {
   getGenreBySlug,
-  getHomeSections,
   getMovieBySlug,
   getRelatedMovies,
   listGenreCovers,
@@ -18,7 +17,7 @@ import {
   listYears,
   type NormalizedListParams,
 } from "@/lib/catalog";
-import { getEpisodeContext, getSeriesBySlug, listSeries } from "@/lib/series/catalog";
+import { getEpisodeContext, getSeriesBySlug, getSeriesIndex } from "@/lib/series/catalog";
 
 export const CATALOG_TAG = "catalog";
 
@@ -46,12 +45,6 @@ export function expireCatalog() {
   } catch (e) {
     console.error("[catalog-cache] invalidation failed:", e instanceof Error ? e.message : e);
   }
-}
-
-export async function cachedHomeSections() {
-  "use cache";
-  catalogEntry();
-  return getHomeSections();
 }
 
 export async function cachedListGenres(nonEmptyOnly = false) {
@@ -103,12 +96,6 @@ export async function cachedRelatedMovies(movieId: string, channelId: string, ge
   return getRelatedMovies({ id: movieId, channelId, genres: genreIds.map((id) => ({ id })) }, limit);
 }
 
-export async function cachedListSeries(opts: { status?: string; page?: number; pageSize?: number } = {}) {
-  "use cache";
-  catalogEntry();
-  return listSeries(opts);
-}
-
 export async function cachedSeriesBySlug(slug: string) {
   "use cache";
   catalogEntry();
@@ -124,4 +111,11 @@ async function cachedEpisodeContextOf(movieId: string, seriesId: string) {
   "use cache";
   catalogEntry();
   return getEpisodeContext({ id: movieId, seriesId });
+}
+
+/** The home catalog: every public series with its labels, filtered per request in memory (series/browse). */
+export async function cachedSeriesIndex() {
+  "use cache";
+  catalogEntry();
+  return getSeriesIndex();
 }

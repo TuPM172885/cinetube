@@ -9,7 +9,8 @@ import { navLinkClass } from "./nav-shared";
 
 export default function GenreMenu({ genres }: { genres: Array<{ slug: string; name: string }> }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const active = usePathname()?.startsWith("/genres") ?? false;
+  void usePathname;
+  const active = false;
 
   useEffect(() => {
     const close = () => {
@@ -49,7 +50,7 @@ export default function GenreMenu({ genres }: { genres: Array<{ slug: string; na
             {genres.map((g) => (
               <li key={g.slug}>
                 <Link
-                  href={`/genres/${g.slug}`}
+                  href={`/?tag=${g.slug}#tat-ca`}
                   onClick={() => {
                     if (ref.current) ref.current.open = false;
                   }}
@@ -62,13 +63,13 @@ export default function GenreMenu({ genres }: { genres: Array<{ slug: string; na
           </ul>
         )}
         <Link
-          href="/genres"
+          href="/#tat-ca"
           onClick={() => {
             if (ref.current) ref.current.open = false;
           }}
           className="mt-1 block rounded-md border-t border-line px-3 pt-2.5 pb-1.5 text-xs font-semibold uppercase tracking-wide text-accent hover:underline"
         >
-          Tất cả thể loại
+          Tất cả phim
         </Link>
       </div>
     </details>

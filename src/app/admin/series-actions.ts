@@ -11,6 +11,8 @@ import { uniqueSlug } from "@/lib/slug";
 import { reparseUnreviewed } from "@/lib/series/backfill";
 import { NOT_AN_EPISODE } from "@/lib/series/assign";
 import { autoConfirmSeries } from "@/lib/series/auto";
+import { retagSeries, retagSeriesSafely, setSeriesTagsByAdmin } from "@/lib/series/tagging";
+import { TAG_BY_SLUG } from "@/lib/series/tags";
 import type { ActionResult } from "./actions";
 
 const id = z.string().trim().min(1).max(64);
@@ -82,8 +84,12 @@ export async function createSeriesAction(_prev: ActionResult, formData: FormData
   const s = seriesSchema.safeParse(Object.fromEntries(formData));
   if (!s.success) return fail(s.error);
   const slug = await uniqueSlug(s.data.title, async (x) => (await db.series.findUnique({ where: { slug: x }, select: { id: true } })) !== null, "phim-ai");
-  await db.series.create({ data: { ...s.data, slug, aliases: JSON.stringify(aliasesOf(formData.get("aliases"))) } });
+  const created = await db.series.create({
+    data: { ...s.data, slug, aliases: JSON.stringify(aliasesOf(formData.get("aliases"))) },
+    select: { id: true },
+  });
   const matched = await reparseUnreviewed();
+  await retagSeriesSafely([created.id]);
   return done(`Đã tạo bộ “${s.data.title}”. ${matched} video được đề xuất lại — xem hàng chờ duyệt.`);
 }
 
@@ -99,7 +105,28 @@ export async function updateSeriesAction(_prev: ActionResult, formData: FormData
   });
   if (updated.count === 0) return fail("Không tìm thấy bộ phim.");
   const matched = await reparseUnreviewed();
+  await retagSeriesSafely([seriesId.data]);
   return done(`Đã lưu.${matched ? ` ${matched} video được đề xuất lại.` : ""}`);
+}
+
+/** Labels picked by hand (checkboxes "tags"). None checked → the series goes back to automatic labels. */
+export async function updateSeriesTagsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const seriesId = id.safeParse(formData.get("seriesId"));
+  if (!seriesId.success) return fail("Bộ phim không hợp lệ.");
+  if (!(await db.series.findUnique({ where: { id: seriesId.data }, select: { id: true } }))) return fail("Không tìm thấy bộ phim.");
+  const slugs = formData.getAll("tags").map(String).filter((s) => TAG_BY_SLUG.has(s));
+  await setSeriesTagsByAdmin(seriesId.data, slugs);
+  return done(slugs.length ? `Đã lưu ${slugs.length} nhãn (admin chọn tay).` : "Đã bỏ nhãn chọn tay — bộ phim dùng lại nhãn tự động.");
+}
+
+/** Re-run keyword (and AI, when configured) labelling on every series not labelled by hand. */
+export async function retagAllSeriesAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  void formData;
+  const r = await retagSeries(undefined, { ai: true });
+  const aiNote = r.aiGuessed ? `, ${r.aiGuessed} nhờ AI` : "";
+  return done(`Đã gắn nhãn lại ${r.series - r.skippedAdmin} bộ (${r.tagged} có nhãn${aiNote}; bỏ qua ${r.skippedAdmin} bộ admin chọn tay).`);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -143,6 +170,7 @@ export async function reviewVideoAction(_prev: ActionResult, formData: FormData)
     data: { ...fixed, seriesId, seriesMatch: SERIES_MATCH.CONFIRMED, seriesConfirmedAt: new Date() },
   });
   const more = await autoConfirmSeries([seriesId]);
+  await retagSeriesSafely([seriesId]);
   return done(`Đã xác nhận video vào bộ phim${more ? ` (tự xác nhận thêm ${more} tập liền sau)` : ""}.`);
 }
 
@@ -155,7 +183,9 @@ export async function bulkConfirmAction(_prev: ActionResult, formData: FormData)
   const touched = await db.movie.findMany({ where, select: { seriesId: true } });
   const r = await db.movie.updateMany({ where, data: { seriesMatch: SERIES_MATCH.CONFIRMED, seriesConfirmedAt: new Date() } });
   const skipped = ids.data.length - r.count;
-  const more = touched.length ? await autoConfirmSeries([...new Set(touched.map((t) => t.seriesId!))]) : 0;
+  const touchedIds = [...new Set(touched.map((t) => t.seriesId!))];
+  const more = touchedIds.length ? await autoConfirmSeries(touchedIds) : 0;
+  await retagSeriesSafely(touchedIds);
   return done(
     `Đã xác nhận ${r.count} video${skipped ? ` (bỏ qua ${skipped} video chưa có bộ phim đề xuất)` : ""}` +
       `${more ? `, tự xác nhận thêm ${more} tập liền sau` : ""}.`,

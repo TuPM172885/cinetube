@@ -15,7 +15,7 @@ export default function NotFound() {
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <ButtonLink href="/">Về trang chủ</ButtonLink>
-        <ButtonLink href="/movies" variant="outline" icon={<SearchIcon width={16} height={16} />}>
+        <ButtonLink href="/#tat-ca" variant="outline" icon={<SearchIcon width={16} height={16} />}>
           Tìm trong kho phim
         </ButtonLink>
       </div>

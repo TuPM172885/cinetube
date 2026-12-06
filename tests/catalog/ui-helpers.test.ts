@@ -65,7 +65,8 @@ describe("catalog view helpers", () => {
 });
 
 describe("isNavActive", () => {
-  const [home, catalog, popular] = NAV_ITEMS;
+  const [home, , popular] = NAV_ITEMS;
+  const catalog = { href: "/movies", match: "prefix" as const };
   it("matches home exactly", () => {
     expect(isNavActive("/", home)).toBe(true);
     expect(isNavActive("/movies", home)).toBe(false);

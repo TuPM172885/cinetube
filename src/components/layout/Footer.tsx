@@ -5,11 +5,11 @@ const COLUMNS: Array<{ title: string; links: Array<{ href: string; label: string
   {
     title: "Khám phá",
     links: [
-      { href: "/movies", label: "Kho phim" },
-      { href: "/series", label: "Phim AI nhiều tập" },
-      { href: "/movies?sort=new", label: "Mới cập nhật" },
-      { href: "/movies?sort=popular", label: "Xem nhiều nhất" },
-      { href: "/genres", label: "Thể loại" },
+      { href: "/#tat-ca", label: "Kho phim" },
+      { href: "/?format=new#tat-ca", label: "Đang ra tập mới" },
+      { href: "/?sort=popular#tat-ca", label: "Xem nhiều nhất" },
+      { href: "/?format=full#tat-ca", label: "Phim trọn bộ" },
+      { href: "/?tag=tu-tien#tat-ca", label: "Phim tu tiên" },
     ],
   },
   {

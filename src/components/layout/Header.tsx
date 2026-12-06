@@ -8,14 +8,14 @@ import { NavLinksView, navLinkClass } from "@/components/layout/nav-shared";
 import MobileNav from "@/components/layout/MobileNav";
 import HeaderFrame from "@/components/layout/HeaderFrame";
 import BrandMark from "@/components/layout/BrandMark";
-import { cachedListGenres } from "@/lib/catalog-cache";
+import { TAG_DEFS } from "@/lib/series/tags";
 import { fieldClasses } from "@/components/ui/Input";
 import { cx } from "@/components/ui/cx";
 import { SearchIcon } from "@/components/ui/Icons";
 
+/** The header "Thể loại" menu lists the series labels (they link to the filtered home catalog). */
 async function headerGenres() {
-  const genres = await cachedListGenres(true);
-  return genres.map(({ slug, name }) => ({ slug, name }));
+  return TAG_DEFS.map(({ slug, name }) => ({ slug, name }));
 }
 
 async function DesktopNav() {
@@ -32,7 +32,7 @@ async function MobileNavLoader() {
 }
 
 const genresFallbackLink = (
-  <Link href="/genres" className={navLinkClass(false)}>
+  <Link href="/#tat-ca" className={navLinkClass(false)}>
     Thể loại
   </Link>
 );
@@ -59,7 +59,7 @@ export default function Header() {
         </nav>
 
         <Form
-          action="/movies"
+          action="/"
           role="search"
           aria-label="Tìm phim"
           className="group/search relative ml-auto hidden w-56 transition-[width] duration-300 ease-cinema focus-within:w-80 lg:block"
@@ -85,7 +85,7 @@ export default function Header() {
 
         {/* Tablet: the full search field doesn't fit next to the nav; link to the catalog search. */}
         <Link
-          href="/movies"
+          href="/#filter-q"
           aria-label="Tìm phim"
           className="ml-auto hidden size-10 place-items-center rounded-full text-foreground/85 transition hover:bg-white/10 md:grid lg:hidden"
         >
