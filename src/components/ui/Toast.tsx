@@ -88,7 +88,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Đóng thông báo"
-        className="-m-1 grid size-7 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-foreground"
+        className="-m-2 grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-foreground"
       >
         <CloseIcon width={16} height={16} />
       </button>

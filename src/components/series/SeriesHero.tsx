@@ -21,7 +21,8 @@ export default function SeriesHeroSlide({ series, eager = false }: { series: Ser
   return (
     <div className="relative isolate">
       <div className="absolute inset-0 -z-10">
-        <MovieImage src={series.imageUrl} alt="" sizes="100vw" eager={eager} className="object-cover object-[center_30%]" />
+        {/* Only the first slide competes for bandwidth; the hidden ones load at low priority. */}
+        <MovieImage src={series.imageUrl} alt="" sizes="100vw" eager={eager} lowPriority={!eager} className="object-cover object-[center_30%]" />
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/75 to-background/5" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/10 to-background/50" />
       </div>

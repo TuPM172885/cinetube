@@ -86,7 +86,7 @@ async function HistoryContent() {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <ButtonLink href={`/movies/${m.slug}`} size="sm" className="hidden sm:inline-flex">
+              <ButtonLink href={`/movies/${m.slug}`} size="sm" className="max-sm:hidden">
                 {m.finished ? "Xem lại" : "Xem tiếp"}
               </ButtonLink>
               <RemoveHistoryButton movieId={m.id} title={m.title} />

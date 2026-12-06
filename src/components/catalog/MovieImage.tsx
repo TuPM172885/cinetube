@@ -20,12 +20,15 @@ export default function MovieImage({
   sizes,
   className = "",
   eager = false,
+  lowPriority = false,
 }: {
   src: string;
   alt: string;
   sizes: string;
   className?: string;
   eager?: boolean;
+  /** Decorative or hidden image (blurred backdrop, inactive slide): never compete with the LCP image. */
+  lowPriority?: boolean;
 }) {
   return (
     <Image
@@ -36,7 +39,7 @@ export default function MovieImage({
       className={className}
       unoptimized={!canOptimize(src)}
       loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : undefined}
+      fetchPriority={eager ? "high" : lowPriority ? "low" : undefined}
     />
   );
 }

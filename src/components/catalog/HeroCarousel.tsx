@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { HERO_AUTOPLAY_MS, shouldAutoplay, wrapIndex } from "./carousel";
+import { HERO_AUTOPLAY_MS, shouldAutoplay, swipeStep, wrapIndex } from "./carousel";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icons";
 import { cx } from "@/components/ui/cx";
 
@@ -21,18 +21,43 @@ const getHidden = () => document.hidden;
 /**
  * Home hero carousel. Slides are server-rendered and stacked in one grid cell; only the
  * active one is visible and interactive (others are inert). Autoplay pauses on hover,
- * keyboard focus, a hidden tab and prefers-reduced-motion. ←/→ work while focus is inside.
+ * a touch, keyboard focus, a hidden tab and prefers-reduced-motion. ←/→ work while focus is inside.
  */
 export default function HeroCarousel({ slides, labels }: { slides: ReactNode[]; labels: string[] }) {
   const n = slides.length;
   const [active, setActive] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [touching, setTouching] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => true);
   const hidden = useSyncExternalStore(subscribeVisibility, getHidden, () => true);
   const rootRef = useRef<HTMLElement>(null);
+  /** Start of the current touch, and whether the last gesture was a swipe (its click is swallowed). */
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
 
-  const playing = shouldAutoplay({ count: n, paused: hovered || focused, reducedMotion, hidden });
+  /**
+   * Hidden slides (and so their images) are mounted only once the page has loaded, so on a slow
+   * phone connection the first slide's image (the LCP) does not share bandwidth with four others.
+   * That happens well before the first autoplay step; a swipe or a dot mounts them at once.
+   */
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (n < 2) return;
+    let idle = 0;
+    const mount = () => {
+      idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(() => setWarm(true), { timeout: 2000 }) : window.setTimeout(() => setWarm(true), 200);
+    };
+    if (document.readyState === "complete") mount();
+    else window.addEventListener("load", mount, { once: true });
+    return () => {
+      window.removeEventListener("load", mount);
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+      window.clearTimeout(idle);
+    };
+  }, [n]);
+
+  const playing = shouldAutoplay({ count: n, paused: hovered || focused || touching, reducedMotion, hidden });
 
   useEffect(() => {
     if (!playing) return;
@@ -41,7 +66,10 @@ export default function HeroCarousel({ slides, labels }: { slides: ReactNode[]; 
   }, [playing, active, n]);
 
   if (n === 0) return null;
-  const go = (i: number) => setActive(wrapIndex(i, n));
+  const go = (i: number) => {
+    setWarm(true);
+    setActive(wrapIndex(i, n));
+  };
 
   return (
     <section
@@ -59,7 +87,35 @@ export default function HeroCarousel({ slides, labels }: { slides: ReactNode[]; 
         if (e.key === "ArrowRight") go(active + 1);
         else if (e.key === "ArrowLeft") go(active - 1);
       }}
-      className="relative isolate -mt-16 overflow-hidden"
+      // Touch: swipe left/right changes slide; vertical drags still scroll the page (touch-action: pan-y).
+      onPointerDown={(e) => {
+        if (e.pointerType !== "touch" || n < 2) return;
+        touchStart.current = { x: e.clientX, y: e.clientY };
+        swiped.current = false;
+        setTouching(true);
+      }}
+      onPointerUp={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        setTouching(false);
+        if (!start) return;
+        const step = swipeStep(e.clientX - start.x, e.clientY - start.y);
+        if (step !== 0) {
+          swiped.current = true;
+          go(active + step);
+        }
+      }}
+      onPointerCancel={() => {
+        touchStart.current = null;
+        setTouching(false);
+      }}
+      onClickCapture={(e) => {
+        if (!swiped.current) return;
+        swiped.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="relative isolate -mt-16 touch-pan-y overflow-hidden"
     >
       <div className="grid">
         {slides.map((slide, i) => (
@@ -75,7 +131,7 @@ export default function HeroCarousel({ slides, labels }: { slides: ReactNode[]; 
               i === active ? "z-10 opacity-100" : "pointer-events-none opacity-0",
             )}
           >
-            {slide}
+            {i === 0 || i === active || warm ? slide : null}
           </div>
         ))}
       </div>
@@ -90,7 +146,7 @@ export default function HeroCarousel({ slides, labels }: { slides: ReactNode[]; 
                 onClick={() => go(i)}
                 aria-label={`Phim ${i + 1}: ${label}`}
                 aria-current={i === active ? "true" : undefined}
-                className="group/dot grid h-6 place-items-center px-0.5"
+                className="group/dot grid h-11 place-items-center px-1 sm:h-6 sm:px-0.5"
               >
                 <span
                   className={cx(

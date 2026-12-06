@@ -19,7 +19,7 @@ export default function MovieList({ movies, emptyText }: { movies: MovieCard[]; 
         const rating = formatRating(m.rating);
         return (
           <li key={m.id} className="animate-fade-in">
-            <Link href={`/movies/${m.slug}`} className="group flex items-center gap-4 p-3 transition hover:bg-white/5 sm:p-4">
+            <Link href={`/movies/${m.slug}`} className="group flex items-center gap-4 p-3 transition hover:bg-white/5 active:bg-white/10 sm:p-4">
               <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-line sm:w-48">
                 <MovieImage
                   src={m.thumbnailUrl}

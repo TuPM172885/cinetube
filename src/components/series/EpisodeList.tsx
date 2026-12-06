@@ -113,7 +113,7 @@ export function EpisodeItem({ video, progress, current = false }: { video: Episo
       href={`/movies/${video.slug}`}
       aria-current={current ? "page" : undefined}
       className={cx(
-        "group flex gap-3 rounded-xl p-1.5 transition hover:bg-white/5",
+        "group flex gap-3 rounded-xl p-1.5 transition hover:bg-white/5 active:bg-white/10",
         current && "bg-accent/10 ring-1 ring-accent/50",
       )}
     >

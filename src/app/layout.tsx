@@ -6,6 +6,7 @@ import BottomNav, { BottomNavView } from "@/components/layout/BottomNav";
 import { Suspense } from "react";
 import { ToastProvider } from "@/components/ui/Toast";
 import LazyCronPing from "@/components/layout/LazyCronPing";
+import ServiceWorkerRegister from "@/components/layout/ServiceWorkerRegister";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -14,6 +15,9 @@ const beVietnam = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
+  // 5 weights × 2 subsets is ~14 files: preloading them all took the bandwidth the hero image (the
+  // LCP) needs on a slow phone connection. The size-adjusted fallback keeps the swap from shifting.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -51,10 +55,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <Footer />
-          <Suspense fallback={<BottomNavView pathname={null} />}>
+          <Suspense fallback={<BottomNavView location={null} />}>
             <BottomNav />
           </Suspense>
           <LazyCronPing />
+          <ServiceWorkerRegister />
         </ToastProvider>
       </body>
     </html>

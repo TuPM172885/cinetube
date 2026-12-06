@@ -17,3 +17,15 @@ export function shouldAutoplay(state: {
 }): boolean {
   return state.count > 1 && !state.paused && !state.reducedMotion && !state.hidden;
 }
+
+/** Horizontal travel (px) a touch must cover to count as a swipe. */
+export const SWIPE_MIN_PX = 40;
+
+/**
+ * Slide step for a finished touch gesture: -1 (swiped right → previous), 1 (swiped left → next) or
+ * 0 (too short, or mostly vertical, i.e. the user was scrolling the page).
+ */
+export function swipeStep(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return 0;
+  return dx < 0 ? 1 : -1;
+}

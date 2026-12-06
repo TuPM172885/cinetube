@@ -39,7 +39,7 @@ function PasswordInput(props: Omit<ComponentProps<"input">, "type">) {
         onClick={() => setShown((s) => !s)}
         aria-label={shown ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
         aria-pressed={shown}
-        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-white/10 hover:text-foreground"
+        className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-white/10 hover:text-foreground"
       >
         <EyeIcon off={shown} />
       </button>
